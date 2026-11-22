@@ -83,6 +83,13 @@ class HomeRepository(private val context: Context)
 
     fun setIcons(style: IconStyle) = update { it.copy(icons = style) }
 
+    /** Flips between the layouts; a captured remote button does this in one press. */
+    fun cycleLayout()
+    {
+        val current = _state.value.appearance.layout
+        setLayout(LayoutMode.entries.first { it != current })
+    }
+
     fun saveOrder(packages: List<String>)
     {
         order.save(packages)

@@ -31,6 +31,7 @@ import me.damon.glasshome.GlassHomeApplication
 import me.damon.glasshome.R
 import me.damon.glasshome.ext.dp
 import me.damon.glasshome.model.AppEntry
+import me.damon.glasshome.model.ButtonAction
 import me.damon.glasshome.model.HomeState
 import me.damon.glasshome.model.LayoutMode
 import me.damon.glasshome.ui.ConnectionLabel
@@ -40,7 +41,9 @@ import me.damon.glasshome.ui.InputsMenu
 import me.damon.glasshome.ui.Motion
 import me.damon.glasshome.ui.RemoteLongPress
 import me.damon.glasshome.ui.WallpaperBackdrop
+import me.damon.glasshome.ui.settings.DiagnosticsActivity
 import me.damon.glasshome.ui.settings.SettingsActivity
+import me.damon.glasshome.ui.wallpapers.WallpapersActivity
 import kotlin.math.max
 import kotlin.math.min
 
@@ -52,6 +55,8 @@ class MainActivity : ComponentActivity(), AppListAdapter.Listener
 {
     private val repository
         get() = (application as GlassHomeApplication).container.homeRepository
+    private val remoteButtons
+        get() = (application as GlassHomeApplication).container.remoteButtons
     private val wallpapers
         get() = (application as GlassHomeApplication).container.wallpaperRepository
     private val viewModel: HomeViewModel by viewModels { HomeViewModel.factory(repository) }
@@ -160,8 +165,32 @@ class MainActivity : ComponentActivity(), AppListAdapter.Listener
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean
     {
+        if (runMappedButton(event)) return true
         if (longPress.handle(event)) return true
         return super.dispatchKeyEvent(event)
+    }
+
+    /**
+     * A captured remote button does its action here, on the press's release. Keys the system keeps
+     * for itself never arrive, so a mapping simply does not exist for them.
+     */
+    private fun runMappedButton(event: KeyEvent): Boolean
+    {
+        val action = remoteButtons.actionFor(event.keyCode)
+        if (action == ButtonAction.None) return false
+        // Swallow the press as well, so nothing else reacts to the button on its way down.
+        if (event.action != KeyEvent.ACTION_UP) return true
+
+        when (action)
+        {
+            ButtonAction.Settings -> startActivity(Intent(this, SettingsActivity::class.java))
+            ButtonAction.Wallpapers -> startActivity(Intent(this, WallpapersActivity::class.java))
+            ButtonAction.Diagnostics -> startActivity(Intent(this, DiagnosticsActivity::class.java))
+            ButtonAction.CycleLayout -> repository.cycleLayout()
+            is ButtonAction.LaunchApp -> open(Intent().setComponent(action.component))
+            ButtonAction.None -> return false
+        }
+        return true
     }
 
     @Deprecated("Home screen: Back only finishes rearranging.")
