@@ -35,7 +35,7 @@ class WallpaperManifestTest
         val manifest = manifest(
             """
             {"version":1,"albums":[{"id":"landscapes","label":"Landscapes","photos":[
-              {"id":"alps.jpg","label":"Alps","url":"https://cdn.example.com/alps.jpg","bytes":1234}
+              {"id":"alps.jpg","label":"Alps","key":"glasshome/landscapes/alps.jpg","bytes":1234}
             ]}]}
             """.trimIndent()
         )
@@ -45,7 +45,7 @@ class WallpaperManifestTest
         assertEquals(listOf("landscapes"), albums.map { it.id })
         val photo = albums.single().photos.single()
         assertEquals("landscapes/alps.jpg", photo.id)
-        assertEquals("https://cdn.example.com/alps.jpg", photo.downloadUrl)
+        assertEquals("glasshome/landscapes/alps.jpg", photo.objectKey)
         assertEquals(1234L, photo.bytes)
         assertEquals(File(folder, "cache"), photo.file.parentFile)
         assertTrue(photo.file.name.endsWith(".jpg"))
@@ -57,9 +57,9 @@ class WallpaperManifestTest
         val manifest = manifest(
             """
             {"version":1,"albums":[{"id":"landscapes","photos":[
-              {"id":"http.jpg","url":"http://cdn.example.com/http.jpg","bytes":10},
-              {"id":"huge.jpg","url":"https://cdn.example.com/huge.jpg","bytes":999999999},
-              {"id":"missing.jpg","url":"https://cdn.example.com/missing.jpg","bytes":0}
+              {"id":"traversal.jpg","key":"../etc/passwd","bytes":10},
+              {"id":"huge.jpg","key":"glasshome/landscapes/huge.jpg","bytes":999999999},
+              {"id":"missing.jpg","key":"glasshome/landscapes/missing.jpg","bytes":0}
             ]}]}
             """.trimIndent()
         )

@@ -57,7 +57,7 @@ class WallpaperLibrary(
     /** Returns a cached or downloaded file; a failed remote photo leaves the current backdrop alone. */
     suspend fun image(photo: WallpaperPhoto): File?
     {
-        if (photo.downloadUrl == null) return photo.file.takeIf { it.isFile }
+        if (photo.objectKey == null) return photo.file.takeIf { it.isFile }
         val deferred = inFlight.compute(photo.id) { _, existing ->
             existing ?: scope.async { cache.image(photo)?.let { photo } }
         }!!
@@ -79,13 +79,13 @@ class WallpaperLibrary(
     /** Warms the next photos in the background so a shuffle does not wait on the network. */
     fun prefetch(state: WallpaperState)
     {
-        if (state.photos.all { it.downloadUrl == null }) return
+        if (state.photos.all { it.objectKey == null }) return
         var photo = state.current
         repeat(PREFETCH_COUNT)
         {
             val next = albums.next(state.photos, photo) ?: return
             photo = next
-            if (next.downloadUrl != null && !next.file.isFile) scope.launch { image(next) }
+            if (next.objectKey != null && !next.file.isFile) scope.launch { image(next) }
         }
     }
 

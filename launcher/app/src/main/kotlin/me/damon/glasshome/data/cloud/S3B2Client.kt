@@ -2,108 +2,101 @@ package me.damon.glasshome.data.cloud
 
 import aws.sdk.kotlin.services.s3.S3Client
 import aws.sdk.kotlin.services.s3.model.DeleteObjectRequest
+import aws.sdk.kotlin.services.s3.model.GetObjectRequest
 import aws.sdk.kotlin.services.s3.model.HeadBucketRequest
 import aws.sdk.kotlin.services.s3.model.PutObjectRequest
 import aws.smithy.kotlin.runtime.auth.awscredentials.Credentials
 import aws.smithy.kotlin.runtime.auth.awscredentials.CredentialsProvider
 import aws.smithy.kotlin.runtime.collections.Attributes
 import aws.smithy.kotlin.runtime.content.ByteStream
+import aws.smithy.kotlin.runtime.content.writeToFile
 import aws.smithy.kotlin.runtime.net.url.Url
-import io.ktor.client.HttpClient
-import io.ktor.client.engine.cio.CIO
-import io.ktor.client.plugins.HttpTimeout
-import io.ktor.client.request.get
-import io.ktor.client.statement.HttpResponse
-import io.ktor.client.statement.bodyAsText
-import io.ktor.http.HttpStatusCode
-import org.json.JSONObject
 import java.io.File
 
-/** Native-suspend S3 operations for B2, plus unsigned public manifest downloads. */
-class S3B2Client(
-    private val httpClient: HttpClient = HttpClient(CIO) {
-        install(HttpTimeout) {
-            requestTimeoutMillis = REQUEST_TIMEOUT_MS
-            connectTimeoutMillis = CONNECT_TIMEOUT_MS
-            socketTimeoutMillis = REQUEST_TIMEOUT_MS
+/** Native-suspend S3 operations against a private B2 bucket. */
+class S3B2Client : B2Transport
+{
+    @Volatile private var cached: Session? = null
+
+    override suspend fun verify(config: B2Config, key: B2Key)
+    {
+        client(config, key).headBucket(HeadBucketRequest { bucket = config.bucket })
+    }
+
+    override suspend fun put(config: B2Config, key: B2Key, file: File, objectKey: String)
+    {
+        client(config, key).putObject(PutObjectRequest {
+            bucket = config.bucket
+            this.key = objectKey
+            body = ByteStream.fromBytes(file.readBytes())
+            contentType = if (objectKey.endsWith(".json")) "application/json" else "image/jpeg"
+        })
+    }
+
+    override suspend fun delete(config: B2Config, key: B2Key, objectKey: String)
+    {
+        client(config, key).deleteObject(DeleteObjectRequest {
+            bucket = config.bucket
+            this.key = objectKey
+        })
+    }
+
+    override suspend fun text(config: B2Config, key: B2Key, objectKey: String): String?
+    {
+        val file = File.createTempFile("glasshome-object", ".json")
+        return try
+        {
+            if (download(config, key, objectKey, file)) file.readText() else null
+        }
+        finally
+        {
+            file.delete()
         }
     }
-) : B2Transport
-{
-    @Volatile private var client: Pair<B2Config, S3Client>? = null
 
-    override suspend fun authorize(config: B2Config): B2Session
+    override suspend fun download(config: B2Config, key: B2Key, objectKey: String, destination: File): Boolean
     {
-        client(config).headBucket(HeadBucketRequest { bucket = config.bucket })
-        return B2Session(config)
+        destination.parentFile?.mkdirs()
+        return try
+        {
+            client(config, key).getObject(GetObjectRequest {
+                bucket = config.bucket
+                this.key = objectKey
+            }) { response -> response.body?.writeToFile(destination) }
+            destination.isFile && destination.length() > 0L
+        }
+        catch (error: Exception)
+        {
+            destination.delete()
+            false
+        }
     }
 
-    override suspend fun upload(session: B2Session, file: File, key: String)
+    private fun client(config: B2Config, key: B2Key): S3Client
     {
-        client(session.config).putObject(PutObjectRequest {
-            bucket = session.config.bucket
-            this.key = key
-            body = ByteStream.fromBytes(file.readBytes())
-            contentType = if (key.endsWith(".json")) "application/json" else "image/jpeg"
-        })
-    }
-
-    override suspend fun delete(session: B2Session, key: String)
-    {
-        client(session.config).deleteObject(DeleteObjectRequest {
-            bucket = session.config.bucket
-            this.key = key
-        })
-    }
-
-    override suspend fun fetchText(url: String): String?
-    {
-        val response = httpClient.get(url)
-        if (response.status == HttpStatusCode.NotFound) return null
-        val body = response.textOrThrow()
-        if (body.length > MAX_MANIFEST_BYTES) throw PhotoManagerError("Manifest is too large", HTTP_BAD_GATEWAY)
-        return body
-    }
-
-    private fun client(config: B2Config): S3Client
-    {
-        client?.let { (existing, client) -> if (existing == config) return client }
+        cached?.let { if (it.matches(config, key)) return it.client }
         return synchronized(this) {
-            client?.let { (existing, client) -> if (existing == config) return client }
+            cached?.let { if (it.matches(config, key)) return it.client }
             val created = S3Client {
                 region = config.endpoint.removePrefix("https://s3.").substringBefore(".backblazeb2.com")
                 endpointUrl = Url.parse(config.endpoint)
                 forcePathStyle = true
-                credentialsProvider = B2CredentialsProvider(config)
+                credentialsProvider = StaticCredentials(key)
             }
-            client = config to created
+            cached = Session(config, key, created)
             created
         }
     }
 
-    private suspend fun HttpResponse.textOrThrow(): String
+    private data class Session(val config: B2Config, val key: B2Key, val client: S3Client)
     {
-        val text = bodyAsText()
-        if (status.value in HTTP_OK_RANGE) return text
-        val message = try { JSONObject(text).optString("message") } catch (_: Exception) { "" }
-        throw PhotoManagerError(message.ifBlank { "Download failed (${status.value})" }, HTTP_BAD_GATEWAY)
+        fun matches(other: B2Config, otherKey: B2Key): Boolean = config == other && key == otherKey
     }
 
-    private class B2CredentialsProvider(config: B2Config) : CredentialsProvider
+    private class StaticCredentials(key: B2Key) : CredentialsProvider
     {
-        private val credentials = Credentials(
-            accessKeyId = config.keyId,
-            secretAccessKey = config.applicationKey
-        )
+        private val credentials = Credentials(accessKeyId = key.id, secretAccessKey = key.secret)
 
         override suspend fun resolve(attributes: Attributes): Credentials = credentials
-    }
-
-    private companion object
-    {
-        private const val CONNECT_TIMEOUT_MS = 15_000L
-        private const val REQUEST_TIMEOUT_MS = 60_000L
-        private const val MAX_MANIFEST_BYTES = 2 * 1024 * 1024
-        private val HTTP_OK_RANGE = 200..299
     }
 }

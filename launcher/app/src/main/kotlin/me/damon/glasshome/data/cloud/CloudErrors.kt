@@ -11,6 +11,11 @@ object CloudErrors
 
     fun notConfigured() = PhotoManagerError("Connect Backblaze B2 first", HTTP_CONFLICT)
 
+    fun managerKeyMissing() =
+        PhotoManagerError("The read key cannot publish. Add a manager key with write access.", HTTP_CONFLICT)
+
+    fun photoUnreadable() = PhotoManagerError("That photo could not be read from B2", HTTP_BAD_GATEWAY)
+
     fun manifestUnreadable() = PhotoManagerError("The published manifest is not valid JSON", HTTP_BAD_GATEWAY)
 
     fun manifestUnsupported() =

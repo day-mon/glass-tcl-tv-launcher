@@ -1,5 +1,6 @@
 package me.damon.glasshome.data.wallpaper
 
+import kotlinx.coroutines.runBlocking
 import me.damon.glasshome.model.wallpaper.WallpaperPhoto
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -40,8 +41,8 @@ class WallpaperCacheTest
         }
         val photo = photo("alps", 4)
 
-        assertEquals(photo.file, cache.image(photo))
-        assertEquals(photo.file, cache.image(photo))
+        assertEquals(photo.file, runBlocking { cache.image(photo) })
+        assertEquals(photo.file, runBlocking { cache.image(photo) })
         assertEquals(1, downloads)
     }
 
@@ -55,8 +56,8 @@ class WallpaperCacheTest
         val first = photo("first", 3)
         val second = photo("second", 3)
 
-        cache.image(first)
-        cache.image(second)
+        runBlocking { cache.image(first) }
+        runBlocking { cache.image(second) }
 
         assertFalse(first.file.exists())
         assertTrue(second.file.exists())
@@ -71,7 +72,7 @@ class WallpaperCacheTest
             false
         }
 
-        assertNull(cache.image(photo("broken", 4)))
+        assertNull(runBlocking { cache.image(photo("broken", 4)) })
         assertTrue(folder.listFiles().orEmpty().isEmpty())
     }
 
@@ -79,7 +80,7 @@ class WallpaperCacheTest
         file = File(folder, "$id.jpg"),
         label = id,
         id = id,
-        downloadUrl = "https://cdn.example.com/$id.jpg",
+        objectKey = "glasshome/$id.jpg",
         bytes = bytes
     )
 }

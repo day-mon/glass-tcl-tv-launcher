@@ -17,7 +17,7 @@ class B2PhotoService(
     context: Context,
     private val transport: B2Transport = S3B2Client(),
     private val store: B2ConfigStore = B2ConfigStore(context),
-    private val onManifestUrl: (String) -> Unit = {}
+    private val onManifestUrl: (B2Config) -> Unit = {}
 )
 {
     private val appContext = context.applicationContext
@@ -32,20 +32,20 @@ class B2PhotoService(
         val saved = config()
         return JSONObject()
             .put("configured", saved != null)
-            .put("keyId", saved?.keyId.orEmpty())
             .put("endpoint", saved?.endpoint.orEmpty())
             .put("bucket", saved?.bucket.orEmpty())
             .put("prefix", saved?.prefix.orEmpty())
-            .put("publicUrl", saved?.publicUrl.orEmpty())
-            .put("manifestUrl", saved?.let { B2Paths(it).manifestUrl }.orEmpty())
+            .put("readKeyId", saved?.read?.id.orEmpty())
+            .put("managerKeyId", saved?.manager?.id.orEmpty())
+            .put("canPublish", saved?.manager != null)
     }
 
     suspend fun configure(config: B2Config): JSONObject = withContext(Dispatchers.IO) {
         val cleaned = B2ConfigValidator.normalize(config)
         B2ConfigValidator.check(cleaned)
-        connection.remember(transport.authorize(cleaned))
+        connection.verify(cleaned)
         store.write(cleaned)
-        onManifestUrl(B2Paths(cleaned).manifestUrl)
+        onManifestUrl(cleaned)
         configJson()
     }
 
@@ -67,7 +67,6 @@ class B2PhotoService(
                     JSONObject()
                         .put("id", filename)
                         .put("label", label.substringBeforeLast('.'))
-                        .put("url", paths.photoUrl(key))
                         .put("bytes", bytes)
                         .put("key", key)
                 )
@@ -114,6 +113,22 @@ class B2PhotoService(
         }
     }
 
+    /** One photo's bytes for the browser preview, read with the read key. */
+    suspend fun photoBytes(objectKey: String): ByteArray = withContext(Dispatchers.IO) {
+        val config = connection.require()
+        if (!objectKey.startsWith("${config.prefix}/") || ".." in objectKey) throw CloudErrors.photoNotFound()
+        val file = File(appContext.cacheDir, "b2-preview/${UUID.randomUUID()}.jpg")
+        try
+        {
+            if (!transport.download(config, connection.readKey(), objectKey, file)) throw CloudErrors.photoUnreadable()
+            file.readBytes()
+        }
+        finally
+        {
+            file.delete()
+        }
+    }
+
     /** Resizes into the cache first, so a failed upload never leaves a half-written object behind. */
     private suspend fun send(source: File, key: String): Long
     {
@@ -121,7 +136,7 @@ class B2PhotoService(
         return try
         {
             PhotoResizer.prepare(source, processed)
-            transport.upload(connection.session(), processed, key)
+            transport.put(connection.require(), connection.managerKey(), processed, key)
             processed.length()
         }
         finally
@@ -133,6 +148,6 @@ class B2PhotoService(
     private suspend fun forget(key: String)
     {
         if (key.isBlank()) return
-        transport.delete(connection.session(), key)
+        transport.delete(connection.require(), connection.managerKey(), key)
     }
 }

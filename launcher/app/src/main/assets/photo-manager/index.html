@@ -23,13 +23,14 @@
     <details id="connectionPanel" class="panel" open>
         <summary>Backblaze B2 connection</summary>
         <form id="configForm" class="config-grid">
-            <label>Key ID<input name="keyId" autocomplete="off" required placeholder="005…"></label>
-            <label>Application key<input name="applicationKey" type="password" autocomplete="off" placeholder="Only needed once"></label>
             <label>S3 endpoint<input name="endpoint" type="url" required value="https://s3.us-west-001.backblazeb2.com"></label>
-            <label>Bucket<input name="bucket" required placeholder="my-wallpapers"></label>
+            <label>Bucket<input name="bucket" required placeholder="damon-glasshome"></label>
             <label>Folder prefix<input name="prefix" required value="glasshome"></label>
-            <label class="wide">Public URL prefix<input name="publicUrl" type="url" required placeholder="https://f001.backblazeb2.com/file/my-wallpapers"></label>
-            <p class="field-help wide">Use a bucket-restricted application key with read, write, and delete access. The key stays in the TV’s private app storage and is never returned to this page.</p>
+            <label>Read key ID<input name="readKeyId" autocomplete="off" required placeholder="read-only key"></label>
+            <label>Read key secret<input name="readKeySecret" type="password" autocomplete="off" placeholder="Only needed once"></label>
+            <label>Manager key ID<input name="managerKeyId" autocomplete="off" placeholder="write key"></label>
+            <label>Manager key secret<input name="managerKeySecret" type="password" autocomplete="off" placeholder="Leave blank to stay read-only"></label>
+            <p class="field-help wide">The bucket stays private: the TV reads with the read-only key, and a manager key is only needed to publish. Both live in the TV’s private app storage and are never returned to this page.</p>
             <button class="primary wide" type="submit">Connect and verify</button>
         </form>
     </details>

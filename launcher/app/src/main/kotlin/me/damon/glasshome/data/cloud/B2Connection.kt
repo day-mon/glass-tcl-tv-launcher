@@ -1,13 +1,11 @@
 package me.damon.glasshome.data.cloud
 
-/** The saved configuration, and the session that proves it works. */
+/** The saved configuration, and the key each kind of work is allowed to use. */
 class B2Connection(
     private val store: B2ConfigStore,
     private val transport: B2Transport
 )
 {
-    @Volatile private var authorized: B2Session? = null
-
     fun saved(): B2Config? = store.read()
 
     fun save(config: B2Config)
@@ -15,19 +13,17 @@ class B2Connection(
         store.write(config)
     }
 
-    fun remember(session: B2Session)
-    {
-        authorized = session
-    }
-
     fun require(): B2Config = saved() ?: throw CloudErrors.notConfigured()
 
     fun paths(): B2Paths = B2Paths(require())
 
-    suspend fun session(): B2Session
+    fun readKey(): B2Key = require().read
+
+    fun managerKey(): B2Key = require().manager ?: throw CloudErrors.managerKeyMissing()
+
+    suspend fun verify(config: B2Config)
     {
-        val config = require()
-        return authorized?.takeIf { it.config == config }
-            ?: transport.authorize(config).also { authorized = it }
+        transport.verify(config, config.read)
+        config.manager?.let { transport.verify(config, it) }
     }
 }

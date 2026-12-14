@@ -135,39 +135,25 @@ folder is the contract. Anything that can write files to the TV can fill it, inc
 
 ### Cloud albums
 
-For a larger library, `tvAlbum` uploads albums to S3-compatible storage and pushes only a small
-manifest to the TV. Arrange one folder per album:
+For a larger library the launcher hosts its own manager: **Settings → Background → Photo manager**
+shows a QR code, your phone scans it, and the browser that opens can configure the bucket and
+upload photos. Nothing is installed on the phone, and the server only runs while that screen is open.
 
-```text
-Pictures/wallpapers/
-├── landscapes/
-│   ├── alps.jpg
-│   └── coast.heic
-└── family/
-    └── garden.jpg
-```
+The bucket is private. Two keys are used, both scoped to one bucket and one prefix:
 
-Configure the AWS CLI with `aws configure` or its normal environment variables, then run:
+| key | capabilities | who uses it |
+| --- | --- | --- |
+| read | `listBuckets`, `listFiles`, `readFiles` | the TV, for the manifest and the photos |
+| manager | the above plus `writeFiles`, `deleteFiles` | the manager screen, to publish |
 
-```sh
-./gradlew tvAlbum \
-  -Pphotos="$HOME/Pictures/wallpapers" \
-  -Pbucket="my-wallpapers" \
-  -Pprefix="glasshome" \
-  -PpublicUrl="https://cdn.example.com/glasshome" \
-  -Pendpoint="https://my-account.r2.cloudflarestorage.com"
-```
-
-`publicUrl` is the public HTTPS prefix that maps to `bucket/prefix`; omit `endpoint` for AWS S3.
-The upload uses your local AWS CLI credentials. **No storage credentials are stored in the APK, the
-manifest or this repository.** The photos therefore need public-read URLs, or an HTTPS proxy that
-you operate. Re-running the task replaces the manifest and uploads changed files without deleting
-other objects from the bucket.
+The secrets are typed into the paired browser page and stored in the TV's private app storage; the
+page never gets them back, and the read key alone cannot publish. The bucket is defined in the
+[k3s repository](https://github.com/day-mon/k3s): `infrastructure/terraform/main/backblaze/`.
 
 Photos are shrunk only when they exceed 3840x2160 and written at JPEG quality 92. The TV downloads
-the selected photo and prefetches the next two. A least-recently-used cache is capped at **200 MB**;
-downloads stop if they would leave less than **500 MB** free. A failed download leaves the current
-background visible, and cached photos continue to work offline.
+the selected photo and prefetches the next two, all with the read key. A least-recently-used cache is
+capped at **200 MB**; downloads stop if they would leave less than **500 MB** free. A failed download
+leaves the current background visible, and cached photos keep working offline.
 
 ### Wallpaper controls
 
@@ -313,7 +299,7 @@ baseline: the tree is clean, so any finding fails the build. `.github/workflows/
 - Developed against one set: a TCL Google TV on Android 12 (SDK 31), 4K panel, UI at 1920x1080.
   Other sets should work, but this is the only one it has run on.
 - No document picker to borrow, so local photos arrive by folder rather than by browsing the TV.
-- Cloud albums need public HTTPS image URLs; the app has no private S3 credential flow.
+- Cloud albums need a B2 key on the TV, because the bucket is private and has no anonymous read path.
 - System-wide CPU is not visible to apps on this set (see [Diagnostics](#diagnostics)).
 - Long-press needs the remote to report key repeats, which the TCL remote does.
 - `adb` over the network drops when the TV sleeps. Wake it before installing.

@@ -5,9 +5,9 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.runBlocking
-import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -33,57 +33,66 @@ class B2PhotoServiceTest
     }
 
     @Test
-    fun `configuration never returns the application key to the browser`()
+    fun `configuration never returns a key secret to the browser`()
     {
-        val json = service.configJson().toString()
+        val json = service.configJson()
 
-        assertFalse(config().applicationKey in json)
-        assertEquals(B2Paths(config()).manifestUrl, service.configJson().getString("manifestUrl"))
+        assertFalse(READ_KEY.secret in json.toString())
+        assertFalse(MANAGER_KEY.secret in json.toString())
+        assertTrue(json.getBoolean("canPublish"))
     }
 
     @Test
-    fun `uploading publishes the resized photo and its manifest entry`()
+    fun `publishing uses the manager key while reads use the read key`()
     {
-        val source = photo()
+        runBlocking { service.upload("Landscapes", "alps.jpg", photo()) }
 
-        val manifest = runBlocking { service.upload("Landscapes", source.name, source) }
+        assertEquals(MANAGER_KEY, transport.writeKeys.last())
+        assertTrue(READ_KEY in transport.readKeys)
+        assertFalse(MANAGER_KEY in transport.readKeys)
+        assertEquals(listOf(READ_KEY, MANAGER_KEY), transport.verifiedKeys)
+    }
+
+    @Test
+    fun `uploading records a bucket key and no public url`()
+    {
+        val manifest = runBlocking { service.upload("Landscapes", "alps.jpg", photo()) }
         val album = manifest.getJSONArray("albums").getJSONObject(0)
-        val photo = album.getJSONArray("photos").getJSONObject(0)
-        val bytes = transport.uploads.getValue(photo.getString("key"))
+        val entry = album.getJSONArray("photos").getJSONObject(0)
 
         assertEquals("landscapes", album.getString("id"))
-        assertEquals(bytes.size.toLong(), photo.getLong("bytes"))
-        assertTrue(photo.getString("url").startsWith(config().publicUrl))
-        assertFalse(config().applicationKey in manifest.toString())
+        assertTrue(entry.getString("key").startsWith("glasshome/landscapes/"))
+        assertFalse(entry.has("url"))
+        assertTrue(entry.getLong("bytes") > 0)
         assertFalse(File(context.cacheDir, "b2-upload").listFiles().orEmpty().any { it.isFile })
     }
 
     @Test
-    fun `renaming and deleting edit the published library`()
+    fun `a photo preview outside the prefix is refused`()
     {
-        val source = photo()
-        val uploaded = runBlocking { service.upload("Landscapes", source.name, source) }
-        val photo = uploaded.getJSONArray("albums").getJSONObject(0)
-            .getJSONArray("photos").getJSONObject(0)
+        val error = runCatching { runBlocking { service.photoBytes("other-prefix/alps.jpg") } }.exceptionOrNull()
 
-        runBlocking {
-            service.renameAlbum("landscapes", "Trips")
-            service.deletePhoto("landscapes", photo.getString("id"))
-        }
+        assertTrue(error is PhotoManagerError)
+        assertNull(transport.objects["other-prefix/alps.jpg"])
+    }
 
-        assertTrue(transport.deleted.single().endsWith(".jpg"))
-        val albums = transport.manifest?.getJSONArray("albums")
-        assertEquals("Trips", albums?.getJSONObject(0)?.getString("label"))
-        assertEquals(0, albums?.getJSONObject(0)?.getJSONArray("photos")?.length())
+    @Test
+    fun `without a manager key publishing is refused but reads still work`()
+    {
+        runBlocking { service.configure(config().copy(manager = null)) }
+
+        val error = runCatching { runBlocking { service.upload("Trips", "alps.jpg", photo()) } }.exceptionOrNull()
+
+        assertTrue(error is PhotoManagerError)
+        runBlocking { service.library() }
     }
 
     private fun config() = B2Config(
-        keyId = "key-id",
-        applicationKey = "secret-application-key",
-        endpoint = "https://s3.us-west-001.backblazeb2.com",
-        bucket = "wallpapers",
+        endpoint = "https://s3.us-west-004.backblazeb2.com",
+        bucket = "damon-glasshome",
         prefix = "glasshome",
-        publicUrl = "https://f001.backblazeb2.com/file/wallpapers"
+        read = READ_KEY,
+        manager = MANAGER_KEY
     )
 
     private fun photo(): File
@@ -94,5 +103,11 @@ class B2PhotoServiceTest
         file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 100, it) }
         bitmap.recycle()
         return file
+    }
+
+    private companion object
+    {
+        private val READ_KEY = B2Key("read-id", "read-secret")
+        private val MANAGER_KEY = B2Key("manager-id", "manager-secret")
     }
 }

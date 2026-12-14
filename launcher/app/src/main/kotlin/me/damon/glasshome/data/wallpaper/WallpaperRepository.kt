@@ -10,6 +10,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import me.damon.glasshome.data.cloud.B2ConfigStore
 import me.damon.glasshome.data.cloud.B2Transport
 import me.damon.glasshome.data.cloud.PhotoManagerError
 import me.damon.glasshome.data.cloud.S3B2Client
@@ -20,10 +21,10 @@ import java.io.File
 import java.io.IOException
 
 /** The wallpaper state the screens read, and the actions the owner can take on it. */
-class WallpaperRepository(context: Context, manifestTransport: B2Transport? = null)
+class WallpaperRepository(context: Context, cloudTransport: B2Transport? = null)
 {
     private val folder = WallpaperStore.folderFor(context)
-    private val manifestTransport = lazy(LazyThreadSafetyMode.NONE) { manifestTransport ?: S3B2Client() }
+    private val cloud = CloudAlbums(B2ConfigStore(context), cloudTransport ?: S3B2Client())
     private var lastSyncAt = 0L
     private val store = WallpaperStore(folder, WallpaperStore.preferences(context)) { refresh() }
     private val library = WallpaperLibrary(
@@ -31,15 +32,12 @@ class WallpaperRepository(context: Context, manifestTransport: B2Transport? = nu
         choices = store.choices,
         shuffle = store.shuffle,
         manifest = WallpaperManifest(WallpaperManifest.fileFor(folder), WallpaperManifest.cacheFolderFor(folder)),
-        cache = WallpaperCache(WallpaperManifest.cacheFolderFor(folder)),
+        cache = WallpaperCache(WallpaperManifest.cacheFolderFor(folder), downloader = cloud::download),
         scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     )
 
     /** Album choices the owner makes: which album, the day/evening pair, hidden photos. */
     val albums: AlbumChoices get() = store.choices
-
-    /** Where the published manifest is read from. */
-    val manifestSource: ManifestSource get() = store.manifest
 
     private val _state = MutableStateFlow(library.read())
     val state: StateFlow<WallpaperState> = _state.asStateFlow()
@@ -58,13 +56,12 @@ class WallpaperRepository(context: Context, manifestTransport: B2Transport? = nu
     /** Fetches the published manifest; an offline or invalid response leaves the last one intact. */
     suspend fun sync(force: Boolean = false): Boolean
     {
-        val url = store.manifest.url()
-        if (url.isBlank()) return false
+        if (!cloud.isConfigured()) return false
         val now = SystemClock.elapsedRealtime()
         if (isThrottled(force, now)) return true
         return try
         {
-            val text = manifestTransport.value.fetchText(url) ?: return false
+            val text = cloud.manifestText() ?: return false
             if (!WallpaperManifest.isValid(text)) return false
             val target = WallpaperManifest.fileFor(folder)
             target.parentFile?.mkdirs()

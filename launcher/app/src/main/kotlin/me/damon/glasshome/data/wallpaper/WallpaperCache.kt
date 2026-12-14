@@ -7,7 +7,7 @@ import java.io.File
 class WallpaperCache(
     private val folder: File,
     private val maxBytes: Long = MAX_CACHE_BYTES,
-    private val downloader: (WallpaperPhoto, File) -> Boolean = CloudWallpaperClient()::download
+    private val downloader: suspend (WallpaperPhoto, File) -> Boolean = { _, _ -> false }
 )
 {
     init
@@ -16,9 +16,9 @@ class WallpaperCache(
         folder.listFiles().orEmpty().filter { it.name.endsWith(".part") }.forEach { it.delete() }
     }
 
-    fun image(photo: WallpaperPhoto): File?
+    suspend fun image(photo: WallpaperPhoto): File?
     {
-        if (photo.downloadUrl == null) return photo.file.takeIf { it.isFile }
+        if (photo.objectKey == null) return photo.file.takeIf { it.isFile }
         if (photo.bytes <= 0L || photo.bytes > maxBytes) return null
         if (photo.file.isFile)
         {

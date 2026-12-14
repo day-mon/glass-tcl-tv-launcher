@@ -46,11 +46,11 @@ async function loadConfig() {
     connectionPanel.open = !config.configured;
     librarySection.hidden = !config.configured;
 
-    for (const name of ["keyId", "endpoint", "bucket", "prefix", "publicUrl"]) {
+    for (const name of ["endpoint", "bucket", "prefix", "readKeyId", "managerKeyId"]) {
         const input = configForm.elements[name];
         if (config[name]) input.value = config[name];
     }
-    configForm.elements.applicationKey.required = !config.configured;
+    configForm.elements.readKeySecret.required = !config.configured;
 
     if (config.configured) await loadLibrary();
 }
@@ -98,7 +98,7 @@ function renderAlbum(album) {
 function renderPhoto(album, photo) {
     const root = element("div", "photo");
     const image = document.createElement("img");
-    image.src = photo.url;
+    image.src = `/api/photo?key=${encodeURIComponent(photo.key)}`;
     image.alt = photo.label;
     image.loading = "lazy";
 
@@ -160,7 +160,8 @@ configForm.addEventListener("submit", async (event) => {
 
     try {
         await postForm("/api/config", Object.fromEntries(new FormData(configForm)));
-        configForm.elements.applicationKey.value = "";
+        configForm.elements.readKeySecret.value = "";
+        configForm.elements.managerKeySecret.value = "";
         await loadConfig();
         showNotice("B2 connected. Your TV will use this library.", "success");
     } catch (error) {

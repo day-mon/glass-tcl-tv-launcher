@@ -4,10 +4,9 @@ import me.damon.glasshome.model.wallpaper.WallpaperAlbum
 import me.damon.glasshome.model.wallpaper.WallpaperPhoto
 import org.json.JSONObject
 import java.io.File
-import java.net.URI
 import java.security.MessageDigest
 
-/** Parses the unsigned, public-read album manifest pushed beside the local photos. */
+/** Parses the published album manifest, whose photos are read by bucket key. */
 class WallpaperManifest(
     private val file: File,
     private val cacheFolder: File
@@ -48,27 +47,22 @@ class WallpaperManifest(
     private fun photo(albumId: String, json: JSONObject): WallpaperPhoto?
     {
         val name = json.optString("id")
-        val url = json.optString("url")
+        val objectKey = json.optString("key")
         val bytes = json.optLong("bytes")
         if (name.isBlank() || bytes !in 1L..MAX_PHOTO_BYTES) return null
-        if (!https(url)) return null
+        if (!isBucketKey(objectKey)) return null
 
         val id = "$albumId/$name"
         val extension = name.substringAfterLast('.', "jpg").lowercase()
             .takeIf { it in IMAGE_EXTENSIONS } ?: "jpg"
         val cached = File(cacheFolder, "${sha256(id)}.$extension")
         val label = json.optString("label").ifBlank { name.substringBeforeLast('.') }
-        return WallpaperPhoto(cached, label, id, albumId, url, bytes)
+        return WallpaperPhoto(cached, label, id, albumId, objectKey, bytes)
     }
 
-    private fun https(url: String): Boolean = try
-    {
-        val uri = URI(url)
-        uri.scheme == "https" && !uri.host.isNullOrBlank()
-    } catch (ignored: Exception)
-    {
-        false
-    }
+    /** A bucket key: relative, no traversal, nothing that could escape the configured prefix. */
+    private fun isBucketKey(key: String): Boolean =
+        key.isNotBlank() && ".." !in key && !key.startsWith("/") && IMAGE_KEY.matches(key)
 
     private fun sha256(value: String): String = MessageDigest.getInstance("SHA-256")
         .digest(value.toByteArray())
@@ -80,6 +74,7 @@ class WallpaperManifest(
         private const val MAX_PHOTO_BYTES = 32L * 1024 * 1024
         private val ALBUM_ID = Regex("[a-z0-9][a-z0-9-]{0,63}")
         private val IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png", "webp")
+        private val IMAGE_KEY = Regex("^[A-Za-z0-9._/ -]+$")
 
         fun isValid(text: String): Boolean = try
         {

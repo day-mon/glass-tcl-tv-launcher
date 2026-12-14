@@ -18,7 +18,6 @@ class WallpaperStore(
     val albums = LocalAlbum(folder, prefs)
     val shuffle = ShuffleSettings(prefs)
     val choices = AlbumChoices(prefs, onChoicesChanged)
-    val manifest = ManifestSource(prefs)
 
     companion object
     {

@@ -18,7 +18,9 @@ class B2ManifestEditor(
 {
     suspend fun read(): JSONObject
     {
-        val text = transport.fetchText(connection.paths().manifestUrl) ?: return empty()
+        val paths = connection.paths()
+        val text = transport.text(connection.require(), connection.readKey(), paths.manifestKey)
+            ?: return empty()
         val manifest = try
         {
             JSONObject(text)
@@ -42,7 +44,7 @@ class B2ManifestEditor(
         {
             file.parentFile?.mkdirs()
             file.writeText(manifest.toString())
-            transport.upload(connection.session(), file, connection.paths().manifestKey)
+            transport.put(connection.require(), connection.managerKey(), file, connection.paths().manifestKey)
             manifest
         }
         finally

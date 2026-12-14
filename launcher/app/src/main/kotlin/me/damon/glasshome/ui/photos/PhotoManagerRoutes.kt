@@ -11,6 +11,7 @@ import io.ktor.server.application.install
 import io.ktor.server.plugins.statuspages.StatusPages
 import io.ktor.server.request.path
 import io.ktor.server.request.receiveParameters
+import io.ktor.server.response.respondBytes
 import io.ktor.server.response.respondRedirect
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.Routing
@@ -18,6 +19,7 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
 import me.damon.glasshome.data.cloud.B2Config
+import me.damon.glasshome.data.cloud.B2Key
 import me.damon.glasshome.data.cloud.B2PhotoService
 import me.damon.glasshome.data.cloud.PhotoManagerError
 import org.json.JSONObject
@@ -60,6 +62,7 @@ class PhotoManagerRoutes(
         get("/api/config") { call.reply(service.configJson()) }
         post("/api/config") { saveConfig(call) }
         get("/api/library") { call.reply(service.library()) }
+        get("/api/photo") { call.respondBytes(service.photoBytes(call.request.queryParameters["key"].orEmpty())) }
         post("/api/upload") { call.reply(uploads.receive(call)) }
         post("/api/album/rename") {
             val values = call.receiveParameters()
@@ -95,14 +98,22 @@ class PhotoManagerRoutes(
     {
         val values = call.receiveParameters()
         val config = B2Config(
-            keyId = values["keyId"].orEmpty().trim(),
-            applicationKey = values["applicationKey"].orEmpty().trim(),
             endpoint = values["endpoint"].orEmpty().trim().trimEnd('/'),
             bucket = values["bucket"].orEmpty().trim(),
             prefix = values["prefix"]?.trim()?.ifBlank { DEFAULT_PREFIX } ?: DEFAULT_PREFIX,
-            publicUrl = values["publicUrl"].orEmpty().trim().trimEnd('/')
+            read = B2Key(values["readKeyId"].orEmpty(), values["readKeySecret"].orEmpty()),
+            manager = managerKey(values)
         )
         call.reply(service.configure(config))
+    }
+
+    /** A blank pair means "keep publishing with the read key, if it is allowed to write". */
+    private fun managerKey(values: io.ktor.http.Parameters): B2Key?
+    {
+        val secret = values["managerKeySecret"].orEmpty()
+        val id = values["managerKeyId"].orEmpty()
+        if (secret.isBlank() && id.isBlank()) return null
+        return B2Key(id, secret)
     }
 
     private suspend fun ApplicationCall.reply(json: JSONObject, status: HttpStatusCode = HttpStatusCode.OK)

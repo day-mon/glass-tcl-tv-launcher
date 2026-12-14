@@ -15,7 +15,7 @@ class AppContainer(context: Context)
     val remoteButtons: RemoteButtons by lazy { RemoteButtons(appContext) }
     val wallpaperRepository: WallpaperRepository by lazy { WallpaperRepository(appContext) }
     val b2PhotoService: B2PhotoService by lazy {
-        B2PhotoService(appContext, onManifestUrl = { url -> wallpaperRepository.manifestSource.set(url) })
+        B2PhotoService(appContext)
     }
     val systemStatsReader: SystemStatsReader by lazy { SystemStatsReader(appContext) }
 }
