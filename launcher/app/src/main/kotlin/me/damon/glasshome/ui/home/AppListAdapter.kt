@@ -10,10 +10,10 @@ import android.widget.ImageView
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import me.damon.glasshome.R
-import me.damon.glasshome.model.AppEntry
-import me.damon.glasshome.model.Appearance
-import me.damon.glasshome.model.IconStyle
-import me.damon.glasshome.model.LayoutMode
+import me.damon.glasshome.model.apps.AppEntry
+import me.damon.glasshome.model.home.Appearance
+import me.damon.glasshome.model.home.IconStyle
+import me.damon.glasshome.model.home.LayoutMode
 import me.damon.glasshome.ui.IconLibrary
 
 private const val ALPHA_LABEL_IDLE = 0.44f

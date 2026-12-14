@@ -7,9 +7,9 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import me.damon.glasshome.data.HomeRepository
-import me.damon.glasshome.model.AppEntry
-import me.damon.glasshome.model.HomeState
+import me.damon.glasshome.data.home.HomeRepository
+import me.damon.glasshome.model.apps.AppEntry
+import me.damon.glasshome.model.home.HomeState
 
 /** Holds the home screen's state; the activity only renders it and forwards input. */
 class HomeViewModel(private val repository: HomeRepository) : ViewModel()

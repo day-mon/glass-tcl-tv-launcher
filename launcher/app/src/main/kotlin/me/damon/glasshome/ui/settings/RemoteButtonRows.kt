@@ -6,9 +6,9 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import me.damon.glasshome.R
-import me.damon.glasshome.data.RemoteButtons
+import me.damon.glasshome.data.settings.RemoteButtons
 import me.damon.glasshome.ext.dp
-import me.damon.glasshome.model.ButtonAction
+import me.damon.glasshome.model.settings.ButtonAction
 import me.damon.glasshome.ui.RemoteKeys
 
 /**

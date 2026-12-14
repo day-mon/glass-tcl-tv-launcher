@@ -1,7 +1,7 @@
 package me.damon.glasshome.ui.home
 
 import android.view.View
-import me.damon.glasshome.model.AppEntry
+import me.damon.glasshome.model.apps.AppEntry
 
 interface RowFocusListener
 {

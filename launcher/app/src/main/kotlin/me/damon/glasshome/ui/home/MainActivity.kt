@@ -13,9 +13,9 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.launch
 import me.damon.glasshome.GlassHomeApplication
 import me.damon.glasshome.R
-import me.damon.glasshome.data.HomeRepository
-import me.damon.glasshome.data.RemoteButtons
-import me.damon.glasshome.data.WallpaperRepository
+import me.damon.glasshome.data.home.HomeRepository
+import me.damon.glasshome.data.settings.RemoteButtons
+import me.damon.glasshome.data.wallpaper.WallpaperRepository
 
 /**
  * CleanFrame-style home: a photograph, the time, and a list of apps. This class only runs the
@@ -82,6 +82,7 @@ class MainActivity : ComponentActivity()
         viewModel.reload()
         wallpapers.refresh()
         rows.backdrop.show(wallpapers.state.value)
+        lifecycleScope.launch { wallpapers.sync() }
         // Only a real absence earns a new photo; stepping into Settings and back does not.
         if (coveredUpAt != 0L && SystemClock.elapsedRealtime() - coveredUpAt > CHANGED_BACKGROUND_AFTER_MS)
         {

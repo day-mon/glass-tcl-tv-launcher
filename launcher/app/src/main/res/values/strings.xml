@@ -58,6 +58,13 @@
     <string name="wallpaper_hide_current">Never show this photo</string>
     <string name="wallpaper_restore_hidden">Restore hidden</string>
     <string name="wallpaper_album_empty">No visible photos in this album. Restore hidden photos or choose another album.</string>
+    <string name="wallpaper_photo_manager">Photo manager</string>
+    <string name="photo_manager_title">Photo manager</string>
+    <string name="photo_manager_subtitle">Temporary · only while this screen is open</string>
+    <string name="photo_manager_qr">QR code to pair a phone with this TV</string>
+    <string name="photo_manager_scan">Scan with your phone</string>
+    <string name="photo_manager_instructions">Use the same Wi-Fi network. The QR opens a private pairing link; bucket keys and photo editing stay in the browser.</string>
+    <string name="photo_manager_done">Done</string>
     <string name="wallpaper_empty">No photos on this TV yet.</string>
     <string name="wallpaper_hint">OK to choose · Back to return</string>
     <string name="settings_diagnostics">Diagnostics</string>

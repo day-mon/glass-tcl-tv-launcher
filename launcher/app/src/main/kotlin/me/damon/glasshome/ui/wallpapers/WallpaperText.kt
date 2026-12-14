@@ -2,8 +2,8 @@ package me.damon.glasshome.ui.wallpapers
 
 import android.app.Activity
 import me.damon.glasshome.R
-import me.damon.glasshome.model.ShuffleInterval
-import me.damon.glasshome.model.WallpaperState
+import me.damon.glasshome.model.wallpaper.ShuffleInterval
+import me.damon.glasshome.model.wallpaper.WallpaperState
 
 /** The words on the wallpaper controls, kept away from the buttons that show them. */
 class WallpaperText(private val activity: Activity)

@@ -6,8 +6,8 @@ import android.util.Log
 import android.view.KeyEvent
 import android.widget.Toast
 import androidx.activity.ComponentActivity
-import me.damon.glasshome.data.RemoteButtons
-import me.damon.glasshome.model.ButtonAction
+import me.damon.glasshome.data.settings.RemoteButtons
+import me.damon.glasshome.model.settings.ButtonAction
 import me.damon.glasshome.ui.RemoteLongPress
 import me.damon.glasshome.ui.settings.DiagnosticsActivity
 import me.damon.glasshome.ui.settings.SettingsActivity

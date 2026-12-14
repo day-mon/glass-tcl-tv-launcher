@@ -9,11 +9,11 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import me.damon.glasshome.data.HomeRepository
-import me.damon.glasshome.model.Appearance
-import me.damon.glasshome.model.IconStyle
-import me.damon.glasshome.model.LayoutMode
-import me.damon.glasshome.model.PillMaterial
+import me.damon.glasshome.data.home.HomeRepository
+import me.damon.glasshome.model.home.Appearance
+import me.damon.glasshome.model.home.IconStyle
+import me.damon.glasshome.model.home.LayoutMode
+import me.damon.glasshome.model.home.PillMaterial
 
 /** Writes appearance choices straight into the repository the home screen is already watching. */
 class SettingsViewModel(private val repository: HomeRepository) : ViewModel()

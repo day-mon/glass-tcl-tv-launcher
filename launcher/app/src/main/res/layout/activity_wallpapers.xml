@@ -112,6 +112,11 @@
                     style="@style/TopButton"
                     android:text="@string/wallpaper_restore_hidden"
                     android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/photoManager"
+                    style="@style/TopButton"
+                    android:text="@string/wallpaper_photo_manager" />
             </LinearLayout>
         </HorizontalScrollView>
 

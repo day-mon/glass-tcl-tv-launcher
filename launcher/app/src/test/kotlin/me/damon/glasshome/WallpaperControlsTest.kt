@@ -3,9 +3,9 @@ package me.damon.glasshome
 import android.content.Context
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
-import me.damon.glasshome.data.AppOrder
-import me.damon.glasshome.data.WallpaperStore
-import me.damon.glasshome.model.ShuffleInterval
+import me.damon.glasshome.data.apps.AppOrder
+import me.damon.glasshome.data.wallpaper.WallpaperStore
+import me.damon.glasshome.model.wallpaper.ShuffleInterval
 import me.damon.glasshome.ui.wallpapers.WallpapersActivity
 import org.junit.After
 import org.junit.Assert.assertEquals

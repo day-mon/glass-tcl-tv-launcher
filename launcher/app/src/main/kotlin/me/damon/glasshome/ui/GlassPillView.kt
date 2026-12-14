@@ -10,7 +10,7 @@ import android.graphics.Shader
 import android.util.AttributeSet
 import android.view.View
 import me.damon.glasshome.ext.dp
-import me.damon.glasshome.model.PillMaterial
+import me.damon.glasshome.model.home.PillMaterial
 
 /**
  * A translucent smoked-glass slab: dark tint, faint sheen, bright rim and a soft outer glow.

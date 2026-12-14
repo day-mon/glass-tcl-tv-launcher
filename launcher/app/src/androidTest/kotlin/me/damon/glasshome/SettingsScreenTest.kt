@@ -9,7 +9,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
-import me.damon.glasshome.data.AppOrder
+import me.damon.glasshome.data.apps.AppOrder
 import me.damon.glasshome.ui.home.MainActivity
 import org.junit.After
 import org.junit.Assert.assertEquals

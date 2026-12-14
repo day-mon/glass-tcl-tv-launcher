@@ -14,9 +14,9 @@ import kotlinx.coroutines.launch
 import me.damon.glasshome.GlassHomeApplication
 import me.damon.glasshome.R
 import me.damon.glasshome.ext.dp
-import me.damon.glasshome.model.AppEntry
-import me.damon.glasshome.model.ButtonAction
-import me.damon.glasshome.model.persisted
+import me.damon.glasshome.model.apps.AppEntry
+import me.damon.glasshome.model.settings.ButtonAction
+import me.damon.glasshome.model.settings.persisted
 import me.damon.glasshome.ui.Motion
 import me.damon.glasshome.ui.RemoteKeys
 

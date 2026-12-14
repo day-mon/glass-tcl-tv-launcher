@@ -50,6 +50,19 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.11.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.11.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
+    implementation("androidx.exifinterface:exifinterface:1.4.1")
+    implementation("io.ktor:ktor-client-cio:3.2.3")
+    implementation("aws.sdk.kotlin:s3:1.9.57")
+    implementation("io.ktor:ktor-server-core:3.2.3")
+    implementation("io.ktor:ktor-server-cio:3.2.3")
+    implementation("io.ktor:ktor-server-status-pages:3.2.3")
+    implementation("com.google.zxing:core:3.5.3")
+
+    constraints {
+        implementation("com.squareup.okhttp3:okhttp:5.2.0") {
+            version { strictly("5.2.0") }
+        }
+    }
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.17")

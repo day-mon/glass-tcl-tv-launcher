@@ -6,8 +6,8 @@ import android.view.ViewGroup
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import me.damon.glasshome.R
-import me.damon.glasshome.model.AppEntry
-import me.damon.glasshome.model.HomeState
+import me.damon.glasshome.model.apps.AppEntry
+import me.damon.glasshome.model.home.HomeState
 
 /** Every user-manageable app, including the ones hidden from home. */
 class AppsAdapter(

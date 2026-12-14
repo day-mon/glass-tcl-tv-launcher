@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="theme-color" content="#101719">
+    <title>Glass Home · Photo manager</title>
+    <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<main>
+    <header class="topbar">
+        <div>
+            <p class="eyebrow">GLASS HOME</p>
+            <h1>Your photo library</h1>
+            <p class="lede">Publish albums to Backblaze B2. Your TV updates automatically.</p>
+        </div>
+        <span id="connectionState" class="status-pill">Not connected</span>
+    </header>
+
+    <div id="notice" class="notice" role="status" aria-live="polite"></div>
+
+    <details id="connectionPanel" class="panel" open>
+        <summary>Backblaze B2 connection</summary>
+        <form id="configForm" class="config-grid">
+            <label>Key ID<input name="keyId" autocomplete="off" required placeholder="005…"></label>
+            <label>Application key<input name="applicationKey" type="password" autocomplete="off" placeholder="Only needed once"></label>
+            <label>S3 endpoint<input name="endpoint" type="url" required value="https://s3.us-west-001.backblazeb2.com"></label>
+            <label>Bucket<input name="bucket" required placeholder="my-wallpapers"></label>
+            <label>Folder prefix<input name="prefix" required value="glasshome"></label>
+            <label class="wide">Public URL prefix<input name="publicUrl" type="url" required placeholder="https://f001.backblazeb2.com/file/my-wallpapers"></label>
+            <p class="field-help wide">Use a bucket-restricted application key with read, write, and delete access. The key stays in the TV’s private app storage and is never returned to this page.</p>
+            <button class="primary wide" type="submit">Connect and verify</button>
+        </form>
+    </details>
+
+    <section id="librarySection" class="library" hidden>
+        <div class="section-heading">
+            <div>
+                <p class="eyebrow">PUBLISH</p>
+                <h2>Add photos</h2>
+            </div>
+            <span id="photoCount" class="muted"></span>
+        </div>
+
+        <div class="panel upload-panel">
+            <label>Album name<input id="albumName" required placeholder="Landscapes"></label>
+            <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Choose photos">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L7 9m5-5 5 5M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg>
+                <strong>Drop photos here</strong>
+                <span>or choose JPEG, PNG, or WebP files · 32 MB each</span>
+                <input id="fileInput" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
+            </div>
+            <div id="queue" class="queue"></div>
+            <button id="uploadButton" class="primary" type="button" disabled>Upload photos</button>
+        </div>
+
+        <div class="section-heading albums-heading">
+            <h2>Albums</h2>
+            <span id="manifestUrl" class="muted url"></span>
+        </div>
+        <div id="albums" class="albums"></div>
+        <div id="emptyLibrary" class="empty" hidden>No published photos yet. Choose an album name above and add your first photo.</div>
+    </section>
+</main>
+<script src="/app.js"></script>
+</body>
+</html>

@@ -12,8 +12,8 @@ import me.damon.glasshome.GlassHomeApplication
 import me.damon.glasshome.R
 import me.damon.glasshome.ext.decodePhoto
 import me.damon.glasshome.ext.wallpaperShade
-import me.damon.glasshome.model.WallpaperPhoto
-import me.damon.glasshome.model.WallpaperState
+import me.damon.glasshome.model.wallpaper.WallpaperPhoto
+import me.damon.glasshome.model.wallpaper.WallpaperState
 
 /** Draws local or cached cloud photos without replacing a visible backdrop on a failed fetch. */
 class WallpaperBackdrop(

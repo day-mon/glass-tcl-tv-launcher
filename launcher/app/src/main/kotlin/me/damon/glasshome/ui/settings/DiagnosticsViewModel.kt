@@ -10,8 +10,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
-import me.damon.glasshome.data.SystemStatsReader
-import me.damon.glasshome.model.SystemStats
+import me.damon.glasshome.data.diagnostics.SystemStatsReader
+import me.damon.glasshome.model.diagnostics.SystemStats
 
 /**
  * Keeps a reading of the TV in flight while the screen is open. The polling stops when the screen

@@ -5,7 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import android.widget.Toast
-import me.damon.glasshome.model.AppEntry
+import me.damon.glasshome.model.apps.AppEntry
 
 /** Starts another app, and says so on screen when the TV will not. */
 object AppLauncher

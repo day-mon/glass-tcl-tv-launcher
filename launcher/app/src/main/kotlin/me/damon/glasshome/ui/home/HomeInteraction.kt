@@ -6,8 +6,8 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.recyclerview.widget.RecyclerView
 import me.damon.glasshome.R
-import me.damon.glasshome.data.HomeRepository
-import me.damon.glasshome.model.AppEntry
+import me.damon.glasshome.data.home.HomeRepository
+import me.damon.glasshome.model.apps.AppEntry
 import me.damon.glasshome.ui.AppActions
 import me.damon.glasshome.ui.Motion
 

@@ -9,7 +9,7 @@ import android.provider.Settings
 import android.util.Log
 import android.widget.Toast
 import me.damon.glasshome.R
-import me.damon.glasshome.model.AppEntry
+import me.damon.glasshome.model.apps.AppEntry
 
 /** Visibility, system app details, and uninstall for one launchable app. */
 object AppActions

@@ -10,7 +10,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.launch
 import me.damon.glasshome.GlassHomeApplication
 import me.damon.glasshome.R
-import me.damon.glasshome.model.SystemStats
+import me.damon.glasshome.model.diagnostics.SystemStats
 
 /**
  * What the TV is doing right now: storage, memory and CPU, read once a second while this screen is

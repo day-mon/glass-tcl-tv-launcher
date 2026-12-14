@@ -11,8 +11,8 @@ import androidx.recyclerview.widget.RecyclerView
 import kotlinx.coroutines.launch
 import me.damon.glasshome.GlassHomeApplication
 import me.damon.glasshome.R
-import me.damon.glasshome.data.WallpaperRepository
-import me.damon.glasshome.model.WallpaperPhoto
+import me.damon.glasshome.data.wallpaper.WallpaperRepository
+import me.damon.glasshome.model.wallpaper.WallpaperPhoto
 import me.damon.glasshome.ui.WallpaperBackdrop
 
 /** Album, shuffle, and photo controls above the wallpaper grid. */
@@ -67,6 +67,7 @@ class WallpapersActivity : ComponentActivity()
         super.onResume()
         repository.refresh()
         backdrop.show(repository.state.value)
+        lifecycleScope.launch { repository.sync() }
     }
 
     /** The grid is opened by a remote press; that press must not also pick a photo. */

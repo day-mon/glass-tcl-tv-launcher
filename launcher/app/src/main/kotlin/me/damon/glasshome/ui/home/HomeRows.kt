@@ -19,8 +19,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.damon.glasshome.R
 import me.damon.glasshome.ext.dp
-import me.damon.glasshome.model.HomeState
-import me.damon.glasshome.model.LayoutMode
+import me.damon.glasshome.model.home.HomeState
+import me.damon.glasshome.model.home.LayoutMode
 import me.damon.glasshome.ui.ConnectionLabel
 import me.damon.glasshome.ui.CornerLinks
 import me.damon.glasshome.ui.GlassPillController

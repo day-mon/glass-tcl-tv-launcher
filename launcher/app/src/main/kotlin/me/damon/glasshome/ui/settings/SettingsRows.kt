@@ -7,7 +7,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import me.damon.glasshome.R
 import me.damon.glasshome.ext.dp
-import me.damon.glasshome.model.Appearance
+import me.damon.glasshome.model.home.Appearance
 
 /** Builds the settings rows: a title on the left, chips on the right. */
 class SettingsRows(

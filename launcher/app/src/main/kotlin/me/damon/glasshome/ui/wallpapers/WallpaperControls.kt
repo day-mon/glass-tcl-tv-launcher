@@ -1,13 +1,15 @@
 package me.damon.glasshome.ui.wallpapers
 
+import android.content.Intent
 import android.view.View
 import android.widget.TextView
 import me.damon.glasshome.R
-import me.damon.glasshome.data.WallpaperRepository
-import me.damon.glasshome.model.AlbumSlot
-import me.damon.glasshome.model.DEVICE_ALBUM_ID
-import me.damon.glasshome.model.ShuffleInterval
-import me.damon.glasshome.model.WallpaperState
+import me.damon.glasshome.data.wallpaper.WallpaperRepository
+import me.damon.glasshome.model.wallpaper.AlbumSlot
+import me.damon.glasshome.model.wallpaper.DEVICE_ALBUM_ID
+import me.damon.glasshome.model.wallpaper.ShuffleInterval
+import me.damon.glasshome.model.wallpaper.WallpaperState
+import me.damon.glasshome.ui.photos.PhotoManagerActivity
 
 /** The album, shuffle and photo buttons above the wallpaper grid. */
 class WallpaperControls(
@@ -31,6 +33,9 @@ class WallpaperControls(
         button(R.id.shuffleInterval).setOnClickListener { cycleInterval() }
         button(R.id.hidePhoto).setOnClickListener { repository.hideCurrent() }
         button(R.id.restorePhotos).setOnClickListener { repository.albums.restoreHidden() }
+        button(R.id.photoManager).setOnClickListener {
+            activity.startActivity(Intent(activity, PhotoManagerActivity::class.java))
+        }
     }
 
     fun render(state: WallpaperState)

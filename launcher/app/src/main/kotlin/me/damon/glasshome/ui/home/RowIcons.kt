@@ -3,7 +3,7 @@ package me.damon.glasshome.ui.home
 import android.content.Context
 import android.graphics.drawable.Drawable
 import me.damon.glasshome.R
-import me.damon.glasshome.model.AppEntry
+import me.damon.glasshome.model.apps.AppEntry
 import me.damon.glasshome.ui.GlyphIcons
 import me.damon.glasshome.ui.IconLibrary
 import java.util.concurrent.ConcurrentHashMap

@@ -15,10 +15,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.damon.glasshome.GlassHomeApplication
 import me.damon.glasshome.R
-import me.damon.glasshome.data.WallpaperRepository
+import me.damon.glasshome.data.wallpaper.WallpaperRepository
 import me.damon.glasshome.ext.decodePhoto
-import me.damon.glasshome.model.WallpaperPhoto
-import me.damon.glasshome.model.WallpaperState
+import me.damon.glasshome.model.wallpaper.WallpaperPhoto
+import me.damon.glasshome.model.wallpaper.WallpaperState
 
 /** Built-in, local, and cloud photos in one remote-navigable grid. */
 class WallpaperAdapter(

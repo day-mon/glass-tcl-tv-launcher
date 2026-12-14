@@ -9,7 +9,7 @@ import androidx.dynamicanimation.animation.SpringAnimation
 import androidx.dynamicanimation.animation.SpringForce
 import androidx.recyclerview.widget.RecyclerView
 import me.damon.glasshome.ext.dp
-import me.damon.glasshome.model.PillMaterial
+import me.damon.glasshome.model.home.PillMaterial
 import kotlin.math.min
 
 /** Sizes, moves and fades the glass pill behind whichever row has focus. */
