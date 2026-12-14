@@ -31,30 +31,41 @@ class RemoteLongPress(
     /** Returns true when the event was consumed. */
     fun handle(event: KeyEvent): Boolean
     {
-        if (event.keyCode != KeyEvent.KEYCODE_DPAD_CENTER && event.keyCode != KeyEvent.KEYCODE_ENTER) return false
-
-        when (event.action)
+        if (!isPress(event.keyCode)) return false
+        return when (event.action)
         {
-            KeyEvent.ACTION_DOWN ->
-            {
-                // The platform marks a held key and then repeats it; a plain remote hold repeats too.
-                if (event.isLongPress || event.repeatCount > 0) fire()
-                else if (event.repeatCount == 0)
-                {
-                    fired = false
-                    handler.postDelayed(pressed, HOLD_MS)
-                }
-            }
+            KeyEvent.ACTION_DOWN -> down(event)
+            KeyEvent.ACTION_UP -> up()
+            else -> false
+        }
+    }
 
-            KeyEvent.ACTION_UP ->
-            {
-                handler.removeCallbacks(pressed)
-                if (!fired) return false
-                fired = false
-                return true
-            }
+    private fun isPress(keyCode: Int): Boolean =
+        keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER
+
+    private fun down(event: KeyEvent): Boolean
+    {
+        // The platform marks a held key and then repeats it; a plain remote hold repeats too.
+        if (event.isLongPress || event.repeatCount > 0)
+        {
+            fire()
+            return false
+        }
+        if (event.repeatCount == 0)
+        {
+            fired = false
+            handler.postDelayed(pressed, HOLD_MS)
         }
         return false
+    }
+
+    /** The press is consumed only when the hold already fired, so a short press still opens the app. */
+    private fun up(): Boolean
+    {
+        handler.removeCallbacks(pressed)
+        if (!fired) return false
+        fired = false
+        return true
     }
 
     private companion object

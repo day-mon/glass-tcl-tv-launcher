@@ -15,10 +15,16 @@ class RemoteButtons(context: Context)
 
     /** Every captured button, sorted so the settings rows stay in a stable order. */
     fun read(): Map<Int, ButtonAction> =
-        prefs.all.entries.mapNotNull { (key, value) ->
-            val code = (key as? String)?.removePrefix(PREFIX)?.toIntOrNull() ?: return@mapNotNull null
-            code to ButtonAction.parse(value as? String ?: return@mapNotNull null)
-        }.sortedBy { it.first }.toMap()
+        prefs.all.entries.mapNotNull { (key, value) -> storedButton(key, value) }
+            .sortedBy { it.first }
+            .toMap()
+
+    private fun storedButton(key: String, value: Any?): Pair<Int, ButtonAction>?
+    {
+        val code = key.removePrefix(PREFIX).toIntOrNull() ?: return null
+        val action = ButtonAction.parse(value as? String ?: return null)
+        return code to action
+    }
 
     /** The stored action for one key, or [ButtonAction.None] when the key was never captured. */
     fun actionFor(keyCode: Int): ButtonAction =

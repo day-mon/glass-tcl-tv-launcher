@@ -2,7 +2,6 @@ package me.damon.glasshome.data
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import java.io.File
 import me.damon.glasshome.model.WallpaperPhoto
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -13,6 +12,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
 class WallpaperStoreTest
@@ -25,7 +25,10 @@ class WallpaperStoreTest
     fun setUp()
     {
         context = ApplicationProvider.getApplicationContext()
-        folder = File(context.cacheDir, "wallpapers").apply { deleteRecursively(); mkdirs() }
+        folder = File(context.cacheDir, "wallpapers").apply {
+            deleteRecursively()
+        mkdirs()
+        }
         context.getSharedPreferences(AppOrder.PREFS_NAME, Context.MODE_PRIVATE).edit().clear().commit()
         store = WallpaperStore(folder, WallpaperStore.preferences(context))
     }
@@ -47,7 +50,7 @@ class WallpaperStoreTest
         photo("notes.txt")
         File(folder, "nested").mkdirs()
 
-        assertEquals(listOf("a", "b", "c"), store.photos().map { it.label })
+        assertEquals(listOf("a", "b", "c"), store.albums.photos().map { it.label })
     }
 
     @Test
@@ -56,15 +59,15 @@ class WallpaperStoreTest
         photo("a.jpg")
         photo("b.jpg")
 
-        assertEquals("a.jpg", store.chosen(store.photos())?.file?.name)
+        assertEquals("a.jpg", store.albums.chosen(store.albums.photos())?.file?.name)
     }
 
     @Test
     fun `an empty album has nothing to show`()
     {
-        assertTrue(store.photos().isEmpty())
-        assertNull(store.chosen(store.photos()))
-        assertNull(store.next(emptyList(), null))
+        assertTrue(store.albums.photos().isEmpty())
+        assertNull(store.albums.chosen(store.albums.photos()))
+        assertNull(store.albums.next(emptyList(), null))
     }
 
     @Test
@@ -72,14 +75,14 @@ class WallpaperStoreTest
     {
         photo("a.jpg")
         photo("b.jpg")
-        val photos = store.photos()
+        val photos = store.albums.photos()
 
-        store.choose(photos[1])
-        assertEquals("b.jpg", store.chosen(photos)?.file?.name)
+        store.albums.choose(photos[1])
+        assertEquals("b.jpg", store.albums.chosen(photos)?.file?.name)
 
         // The owner deleted the photo they had chosen: show the album rather than nothing.
         File(folder, "b.jpg").delete()
-        assertEquals("a.jpg", store.chosen(store.photos())?.file?.name)
+        assertEquals("a.jpg", store.albums.chosen(store.albums.photos())?.file?.name)
     }
 
     @Test
@@ -88,12 +91,12 @@ class WallpaperStoreTest
         photo("a.jpg")
         photo("b.jpg")
         photo("c.jpg")
-        val photos = store.photos()
+        val photos = store.albums.photos()
 
-        assertEquals("b.jpg", store.next(photos, photos[0])?.file?.name)
-        assertEquals("c.jpg", store.next(photos, photos[1])?.file?.name)
-        assertEquals("a.jpg", store.next(photos, photos[2])?.file?.name)
-        assertEquals("a.jpg", store.next(photos, null)?.file?.name)
+        assertEquals("b.jpg", store.albums.next(photos, photos[0])?.file?.name)
+        assertEquals("c.jpg", store.albums.next(photos, photos[1])?.file?.name)
+        assertEquals("a.jpg", store.albums.next(photos, photos[2])?.file?.name)
+        assertEquals("a.jpg", store.albums.next(photos, null)?.file?.name)
     }
 
     @Test
@@ -101,23 +104,23 @@ class WallpaperStoreTest
     {
         photo("a.jpg")
         photo("b.jpg")
-        val photos = store.photos()
+        val photos = store.albums.photos()
 
-        store.choose(null)
-        assertNull(store.chosen(photos))
+        store.albums.choose(null)
+        assertNull(store.albums.chosen(photos))
 
         // ...and choosing a photo afterwards still works.
-        store.choose(photos[1])
-        assertEquals("b.jpg", store.chosen(photos)?.file?.name)
+        store.albums.choose(photos[1])
+        assertEquals("b.jpg", store.albums.chosen(photos)?.file?.name)
     }
 
     @Test
     fun `shuffle is off until it is asked for, and is remembered`()
     {
-        assertFalse(store.shuffle())
+        assertFalse(store.shuffle.on())
 
-        store.setShuffle(true)
-        assertTrue(WallpaperStore(folder, WallpaperStore.preferences(context)).shuffle())
+        store.shuffle.setOn(true)
+        assertTrue(WallpaperStore(folder, WallpaperStore.preferences(context)).shuffle.on())
     }
 
     @Test
@@ -137,6 +140,6 @@ class WallpaperStoreTest
         photo("no-extension")
         photo("real.jpg")
 
-        assertEquals(listOf<WallpaperPhoto>(WallpaperPhoto(File(folder, "real.jpg"), "real")), store.photos())
+        assertEquals(listOf<WallpaperPhoto>(WallpaperPhoto(File(folder, "real.jpg"), "real")), store.albums.photos())
     }
 }

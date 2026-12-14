@@ -299,6 +299,94 @@ tasks.register("tvWallpapersClear") {
     }
 }
 
+/**
+ * Uploads one directory of album directories through the AWS CLI, then pushes only the manifest.
+ * Credentials stay in the AWS CLI's normal environment/profile, never in the APK or this repository.
+ */
+tasks.register("tvAlbum") {
+    group = "tv"
+    description = "Upload photo albums to S3-compatible storage: -Pphotos=<folder> -Pbucket=<bucket> -PpublicUrl=<https prefix>"
+    dependsOn("tvConnect")
+
+    doLast {
+        val source = (findProperty("photos") as String?) ?: error("pass -Pphotos=<folder>")
+        val bucket = (findProperty("bucket") as String?) ?: localSetting("albumBucket")
+            ?: error("pass -Pbucket=<bucket> or set albumBucket in local.properties")
+        val publicUrl = ((findProperty("publicUrl") as String?) ?: localSetting("albumPublicUrl"))
+            ?.trimEnd('/') ?: error("pass -PpublicUrl=<https prefix> or set albumPublicUrl in local.properties")
+        check(publicUrl.startsWith("https://")) { "publicUrl must use https" }
+        val endpoint = (findProperty("endpoint") as String?) ?: localSetting("albumEndpoint")
+        val prefix = ((findProperty("prefix") as String?) ?: localSetting("albumPrefix") ?: "glasshome").trim('/')
+        val root = file(source)
+        check(root.isDirectory) { "not a folder: $root" }
+
+        val magick = listOf("/opt/homebrew/bin/magick", "/usr/local/bin/magick", "/usr/bin/magick")
+            .firstOrNull { File(it).canExecute() }
+            ?: error("ImageMagick (magick) is what resizes the photos")
+        val aws = listOf("/opt/homebrew/bin/aws", "/usr/local/bin/aws", "/usr/bin/aws")
+            .firstOrNull { File(it).canExecute() }
+            ?: error("the AWS CLI uploads the album")
+
+        val staged = layout.buildDirectory.dir("cloud-album").get().asFile
+        staged.deleteRecursively()
+        staged.mkdirs()
+        val albumFolders = root.listFiles().orEmpty().filter { it.isDirectory && !it.name.startsWith(".") }
+            .sortedBy { it.name.lowercase() }
+        check(albumFolders.isNotEmpty()) { "put each album in its own subfolder under $root" }
+
+        val albums = albumFolders.map { albumFolder ->
+            val id = albumFolder.name.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
+            check(id.isNotEmpty()) { "${albumFolder.name} does not make a usable album id" }
+            val output = File(staged, id).apply { mkdirs() }
+            val photos = albumFolder.listFiles().orEmpty()
+                .filter { it.isFile && it.extension.lowercase() in setOf("jpg", "jpeg", "png", "heic", "webp", "bmp") }
+                .sortedBy { it.name }
+            check(photos.isNotEmpty()) { "no photos in ${albumFolder.name}" }
+            val outputNames = photos.map { it.nameWithoutExtension + ".jpg" }
+            check(outputNames.distinct().size == outputNames.size) { "duplicate photo names in ${albumFolder.name}" }
+
+            val manifestPhotos = photos.map { photo ->
+                val filename = photo.nameWithoutExtension + ".jpg"
+                val destination = File(output, filename)
+                check(
+                    exec(
+                        magick, photo.absolutePath,
+                        "-auto-orient", "-resize", "3840x2160>", "-strip", "-quality", "92",
+                        destination.absolutePath
+                    ) == 0
+                ) { "could not resize $photo" }
+                val encoded = java.net.URLEncoder.encode(filename, "UTF-8").replace("+", "%20")
+                mapOf(
+                    "id" to filename,
+                    "label" to photo.nameWithoutExtension,
+                    "url" to "$publicUrl/$id/$encoded",
+                    "bytes" to destination.length()
+                )
+            }
+            mapOf("id" to id, "label" to albumFolder.name, "photos" to manifestPhotos)
+        }
+        check(albums.map { it["id"] }.distinct().size == albums.size) { "album folder names must have unique ids" }
+
+        val manifest = File(staged, "manifest.json")
+        manifest.writeText(groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(mapOf(
+            "version" to 1,
+            "albums" to albums
+        ))))
+
+        val upload = mutableListOf(aws, "s3", "sync", staged.absolutePath, "s3://$bucket/$prefix", "--only-show-errors")
+        if (!endpoint.isNullOrBlank()) upload += listOf("--endpoint-url", endpoint)
+        check(exec(*upload.toTypedArray()) == 0) { "album upload failed" }
+
+        val remoteManifest = "$wallpaperDir/cloud/manifest.json"
+        check(adb("shell", "mkdir", "-p", "$wallpaperDir/cloud") == 0) { "could not create the cloud album folder" }
+        check(adb("push", manifest.absolutePath, remoteManifest) == 0) { "manifest push failed" }
+        adb("shell", "chmod", "a+rwX", "$wallpaperDir/cloud")
+        adb("shell", "chmod", "a+r", remoteManifest)
+        logger.lifecycle("  ${albums.size} albums uploaded; only the manifest was pushed to the TV")
+        logger.lifecycle("  the app keeps at most 200 MB of downloaded photos")
+    }
+}
+
 tasks.register("tvScreenshot") {
     group = "tv"
     description = "Save what is on the TV to build/screen.png."

@@ -20,22 +20,13 @@ object RemoteKeys
         KeyEvent.KEYCODE_ENTER,
         KeyEvent.KEYCODE_BACK,
         KeyEvent.KEYCODE_HOME,
+        KeyEvent.KEYCODE_MENU,
         KeyEvent.KEYCODE_VOLUME_UP,
         KeyEvent.KEYCODE_VOLUME_DOWN,
         KeyEvent.KEYCODE_VOLUME_MUTE,
         KeyEvent.KEYCODE_POWER,
         KeyEvent.KEYCODE_APP_SWITCH
     )
-
-    fun mappable(keyCode: Int): Boolean = keyCode !in RESERVED
-
-    fun name(keyCode: Int): String =
-        NAMES[keyCode]
-            ?: KeyEvent.keyCodeToString(keyCode)
-                .removePrefix("KEYCODE_")
-                .lowercase()
-                .replace('_', ' ')
-                .replaceFirstChar { it.uppercase() }
 
     private val NAMES: Map<Int, String> = mapOf(
         KeyEvent.KEYCODE_PROG_RED to "Red",
@@ -57,4 +48,14 @@ object RemoteKeys
         4099 to "Prime Video",
         4141 to "Disney+"
     )
+
+    fun mappable(keyCode: Int): Boolean = keyCode !in RESERVED
+
+    fun name(keyCode: Int): String =
+        NAMES[keyCode]
+            ?: KeyEvent.keyCodeToString(keyCode)
+                .removePrefix("KEYCODE_")
+                .lowercase()
+                .replace('_', ' ')
+                .replaceFirstChar { it.uppercase() }
 }

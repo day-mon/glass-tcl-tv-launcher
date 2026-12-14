@@ -28,8 +28,7 @@ class GlyphIntegrityTest
                 try
                 {
                     if (context.getDrawable(id) == null) failures += "${field.name}: null drawable"
-                }
-                catch (error: Exception)
+                } catch (error: Exception)
                 {
                     failures += "${field.name}: ${error.message?.take(120)}"
                 }

@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The album, over the same room as the home screen so a photo can be judged in place. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -16,6 +15,13 @@
     <View
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:background="@drawable/scrim" />
+
+    <View
+        android:id="@+id/wallpaperShade"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:alpha="0"
         android:background="@drawable/scrim" />
 
     <LinearLayout
@@ -39,6 +45,7 @@
             android:includeFontPadding="false" />
 
         <TextView
+            android:id="@+id/wallpaperSubtitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
@@ -49,28 +56,70 @@
             android:letterSpacing="0.18"
             android:textAllCaps="true" />
 
-        <TextView
-            android:id="@+id/shuffle"
-            android:layout_width="wrap_content"
+        <HorizontalScrollView
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
-            android:text="@string/wallpaper_shuffle_off"
-            android:textSize="19sp"
-            android:fontFamily="@font/outfit"
-            android:textColor="@color/chip_text"
-            android:background="@drawable/chip_bg"
-            android:focusable="true"
-            android:clickable="true"
-            android:paddingStart="20dp"
-            android:paddingEnd="20dp"
-            android:paddingTop="11dp"
-            android:paddingBottom="11dp" />
+            android:scrollbars="none"
+            android:clipChildren="false"
+            android:clipToPadding="false">
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:padding="4dp"
+                android:clipChildren="false"
+                android:clipToPadding="false">
+
+                <TextView
+                    android:id="@+id/album"
+                    style="@style/TopButton"
+                    android:layout_marginStart="0dp" />
+
+                <TextView
+                    android:id="@+id/dayAlbum"
+                    style="@style/TopButton"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/eveningAlbum"
+                    style="@style/TopButton"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/albumSchedule"
+                    style="@style/TopButton"
+                    android:text="@string/wallpaper_schedule_off" />
+
+                <TextView
+                    android:id="@+id/shuffle"
+                    style="@style/TopButton"
+                    android:text="@string/wallpaper_shuffle_off" />
+
+                <TextView
+                    android:id="@+id/shuffleInterval"
+                    style="@style/TopButton"
+                    android:text="@string/wallpaper_change_on_return" />
+
+                <TextView
+                    android:id="@+id/hidePhoto"
+                    style="@style/TopButton"
+                    android:text="@string/wallpaper_hide_current" />
+
+                <TextView
+                    android:id="@+id/restorePhotos"
+                    style="@style/TopButton"
+                    android:text="@string/wallpaper_restore_hidden"
+                    android:visibility="gone" />
+            </LinearLayout>
+        </HorizontalScrollView>
 
         <TextView
             android:id="@+id/wallpaperEmpty"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="26dp"
+            android:layout_marginTop="18dp"
             android:visibility="gone"
             android:text="@string/wallpaper_empty"
             android:textColor="#B3FFFFFF"

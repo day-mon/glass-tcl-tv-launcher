@@ -14,9 +14,9 @@ import kotlinx.coroutines.launch
 import me.damon.glasshome.GlassHomeApplication
 import me.damon.glasshome.R
 import me.damon.glasshome.ext.dp
+import me.damon.glasshome.model.AppEntry
 import me.damon.glasshome.model.ButtonAction
 import me.damon.glasshome.model.persisted
-import me.damon.glasshome.model.AppEntry
 import me.damon.glasshome.ui.Motion
 import me.damon.glasshome.ui.RemoteKeys
 
@@ -110,10 +110,15 @@ class ButtonActionActivity : ComponentActivity()
         fun labelOf(context: android.content.Context, action: ButtonAction): String = when (action)
         {
             ButtonAction.None -> context.getString(R.string.button_action_none)
+
             ButtonAction.Settings -> context.getString(R.string.button_action_settings)
+
             ButtonAction.Wallpapers -> context.getString(R.string.button_action_wallpapers)
+
             ButtonAction.Diagnostics -> context.getString(R.string.button_action_diagnostics)
+
             ButtonAction.CycleLayout -> context.getString(R.string.button_action_layout)
+
             is ButtonAction.LaunchApp -> runCatching {
                 context.packageManager.getActivityInfo(action.component, 0).loadLabel(context.packageManager).toString()
             }.getOrDefault(action.component.packageName)

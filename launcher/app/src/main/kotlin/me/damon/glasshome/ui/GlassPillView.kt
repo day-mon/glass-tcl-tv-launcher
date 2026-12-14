@@ -16,7 +16,9 @@ import me.damon.glasshome.model.PillMaterial
  * A translucent smoked-glass slab: dark tint, faint sheen, bright rim and a soft outer glow.
  * One instance floats behind the app list and springs between rows.
  */
-class GlassPillView @JvmOverloads constructor(
+class GlassPillView
+    @JvmOverloads
+    constructor(
     context: Context,
     attrs: AttributeSet? = null
 ) : View(context, attrs)

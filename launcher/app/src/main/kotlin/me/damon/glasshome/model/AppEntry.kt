@@ -13,9 +13,9 @@ data class AppEntry(
     private val iconLoader: () -> Drawable?
 )
 {
-    constructor(label: String, component: ComponentName, icon: Drawable?) : this(label, component, { icon })
-
     val packageName: String = component.packageName
 
     val icon: Drawable? by lazy(LazyThreadSafetyMode.NONE) { iconLoader() }
+
+    constructor(label: String, component: ComponentName, icon: Drawable?) : this(label, component, { icon })
 }

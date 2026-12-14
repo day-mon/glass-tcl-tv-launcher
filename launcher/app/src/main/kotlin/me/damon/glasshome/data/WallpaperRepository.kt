@@ -1,55 +1,106 @@
 package me.damon.glasshome.data
 
 import android.content.Context
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import me.damon.glasshome.model.ShuffleInterval
 import me.damon.glasshome.model.WallpaperPhoto
 import me.damon.glasshome.model.WallpaperState
+import java.io.File
 
-/**
- * The album and which photo is showing. The home screen and the picker both read this, so a photo
- * chosen in one is already the photo the other draws.
- */
+/** The wallpaper state the screens read, and the actions the owner can take on it. */
 class WallpaperRepository(context: Context)
 {
-    private val store = WallpaperStore(WallpaperStore.folderFor(context), WallpaperStore.preferences(context))
+    private val folder = WallpaperStore.folderFor(context)
+    private val store = WallpaperStore(folder, WallpaperStore.preferences(context)) { refresh() }
+    private val library = WallpaperLibrary(
+        albums = store.albums,
+        choices = store.choices,
+        shuffle = store.shuffle,
+        manifest = WallpaperManifest(WallpaperManifest.fileFor(folder), WallpaperManifest.cacheFolderFor(folder)),
+        cache = WallpaperCache(WallpaperManifest.cacheFolderFor(folder)),
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    )
 
-    private val _state = MutableStateFlow(read())
+    /** Album choices the owner makes: which album, the day/evening pair, hidden photos. */
+    val albums: AlbumChoices get() = store.choices
+
+    private val _state = MutableStateFlow(library.read())
     val state: StateFlow<WallpaperState> = _state.asStateFlow()
 
-    /** Re-reads the folder: photos may have been pushed to the TV while the screen was away. */
+    init
+    {
+        library.prefetch(_state.value)
+    }
+
     fun refresh()
     {
-        _state.value = read()
+        _state.value = library.read()
+        library.prefetch(_state.value)
     }
 
     fun choose(photo: WallpaperPhoto?)
     {
-        store.choose(photo)
-        store.setShuffle(false)
+        store.albums.choose(photo)
+        store.shuffle.setOn(false)
+        store.shuffle.touch()
         refresh()
     }
 
     fun setShuffle(on: Boolean)
     {
-        store.setShuffle(on)
+        store.shuffle.setOn(on)
+        store.shuffle.touch()
         refresh()
     }
 
-    /** Moves on to the next photo. Does nothing unless the owner asked for a changing background. */
+    fun setShuffleInterval(interval: ShuffleInterval)
+    {
+        store.shuffle.setInterval(interval)
+        store.shuffle.touch()
+        refresh()
+    }
+
+    /** Hides the photo that is showing and moves to the next one that is left. */
+    fun hideCurrent()
+    {
+        val current = _state.value.current ?: return
+        store.choices.hide(current)
+        val remaining = _state.value.photos.filterNot { it.id == current.id }
+        store.albums.choose(remaining.firstOrNull())
+        store.shuffle.touch()
+        refresh()
+    }
+
+    /** Called after a real absence; timed intervals still decide whether they are due. */
     fun advance()
     {
         val current = _state.value
         if (!current.shuffle) return
-        val next = store.next(current.photos, current.current) ?: return
-        store.choose(next)
+        if (current.shuffleInterval == ShuffleInterval.ON_RETURN)
+        {
+            library.advance(current)
+            refresh()
+            return
+        }
+        advanceIfDue()
+    }
+
+    fun advanceIfDue()
+    {
+        val current = _state.value
+        if (!current.shuffle) return
+        if (current.shuffleInterval == ShuffleInterval.ON_RETURN) return
+        val lastChanged = store.shuffle.changedAt()
+        if (lastChanged > 0L && System.currentTimeMillis() - lastChanged < current.shuffleInterval.millis) return
+        library.advance(current)
         refresh()
     }
 
-    private fun read(): WallpaperState
-    {
-        val photos = store.photos()
-        return WallpaperState(photos = photos, current = store.chosen(photos), shuffle = store.shuffle())
-    }
+    /** The photo bytes, from the cache or the network. */
+    suspend fun image(photo: WallpaperPhoto): File? = library.image(photo)
 }

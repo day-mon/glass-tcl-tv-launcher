@@ -20,6 +20,14 @@
         android:layout_height="match_parent"
         android:background="@drawable/scrim" />
 
+    <View
+        android:id="@+id/wallpaperShade"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:alpha="0"
+        android:background="@drawable/scrim"
+        android:importantForAccessibility="no" />
+
     <!-- The single glass pill, kept behind the list so names stay crisp on top of it. -->
     <me.damon.glasshome.ui.GlassPillView
         android:id="@+id/glass"

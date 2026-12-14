@@ -9,18 +9,18 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class AppSorterTest
 {
-    private fun app(packageName: String, label: String) = AppEntry(
-        label = label,
-        component = ComponentName(packageName, "$packageName.Main"),
-        icon = null
-    )
-
     private val netflix = app("com.netflix.ninja", "Netflix")
     private val prime = app("com.amazon.amazonvideo.livingroom", "Prime Video")
     private val youtube = app("com.google.android.youtube.tv", "YouTube")
     private val aerial = app("com.neilturner.aerialviews", "Aerial Views")
     private val hulu = app("com.hulu.livingroomplus", "Hulu")
     private val pinned = listOf(netflix.packageName, prime.packageName, youtube.packageName)
+
+    private fun app(packageName: String, label: String) = AppEntry(
+        label = label,
+        component = ComponentName(packageName, "$packageName.Main"),
+        icon = null
+    )
 
     @Test
     fun `seed order is pinned first then alphabetical`()
@@ -33,7 +33,9 @@ class AppSorterTest
     @Test
     fun `saved order wins over the seed order`()
     {
-        val saved = listOf(youtube.packageName, netflix.packageName, prime.packageName, hulu.packageName, aerial.packageName)
+        val saved = listOf(
+            youtube.packageName, netflix.packageName, prime.packageName, hulu.packageName, aerial.packageName
+        )
 
         val sorted = AppSorter.sort(listOf(netflix, prime, youtube, aerial, hulu), pinned, saved)
 

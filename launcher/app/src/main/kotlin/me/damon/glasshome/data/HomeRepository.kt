@@ -1,15 +1,14 @@
 package me.damon.glasshome.data
 
-import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
-import android.content.pm.ResolveInfo
 import android.os.Trace
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import me.damon.glasshome.BuildConfig
-import me.damon.glasshome.R
 import me.damon.glasshome.model.AppEntry
 import me.damon.glasshome.model.AppSorter
 import me.damon.glasshome.model.Appearance
@@ -17,9 +16,6 @@ import me.damon.glasshome.model.HomeState
 import me.damon.glasshome.model.IconStyle
 import me.damon.glasshome.model.LayoutMode
 import me.damon.glasshome.model.PillMaterial
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * The single source of truth for the home screen: which apps are installed, in what order, and how
@@ -28,13 +24,10 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 class HomeRepository(private val context: Context)
 {
-    private companion object
-    {
-        private const val TAG = "GlassHome"
-    }
-
     private val settings = HomeSettings(context)
     private val order = AppOrder(context)
+    private val visibility = AppVisibility(context)
+    private val scanner = AppScanner(context)
 
     // The appearance is cheap to read; the app scan is not, so it happens off the main thread once
     // the screen is already up.
@@ -45,12 +38,12 @@ class HomeRepository(private val context: Context)
     suspend fun refresh()
     {
         val started = System.nanoTime()
-        val entries = withContext(Dispatchers.Default)
+        val allEntries = withContext(Dispatchers.Default)
         {
             Trace.beginSection("glasshome:scan-query")
             val scanned = try
             {
-                query()
+                scanner.scan()
             }
             finally
             {
@@ -60,20 +53,19 @@ class HomeRepository(private val context: Context)
             Trace.beginSection("glasshome:scan")
             try
             {
-                AppSorter.sort(scanned, pinned(), order.load())
+                AppSorter.sort(scanned, scanner.pinned(), order.load())
             }
             finally
             {
                 Trace.endSection()
             }
         }
-        // Appearance is re-read too: storage is the truth, in case anything changed it elsewhere.
-        _state.value = HomeState(appearance = settings.read(), entries = entries)
+        publish(allEntries)
 
         if (BuildConfig.DEBUG)
         {
             val millis = (System.nanoTime() - started) / 1_000_000
-            Log.d(TAG, "scan: ${entries.size} apps in $millis ms")
+            Log.d(TAG, "scan: ${allEntries.size} apps in $millis ms")
         }
     }
 
@@ -92,7 +84,34 @@ class HomeRepository(private val context: Context)
 
     fun saveOrder(packages: List<String>)
     {
-        order.save(packages)
+        if (_state.value.allEntries.isEmpty())
+        {
+            order.save(packages)
+            return
+        }
+        val visible = packages.toSet()
+        val remaining = ArrayDeque(packages)
+        val merged = _state.value.allEntries.map { entry ->
+            if (entry.packageName in visible) remaining.removeFirst() else entry.packageName
+        }
+        order.save(merged)
+    }
+
+    fun setAppHidden(packageName: String, hidden: Boolean)
+    {
+        visibility.set(packageName, hidden)
+        publish(_state.value.allEntries, _state.value.appearance)
+    }
+
+    private fun publish(allEntries: List<AppEntry>, appearance: Appearance = settings.read())
+    {
+        val hidden = visibility.hidden()
+        _state.value = HomeState(
+            appearance = appearance,
+            entries = allEntries.filterNot { it.packageName in hidden },
+            allEntries = allEntries,
+            hiddenPackages = hidden
+        )
     }
 
     private fun update(change: (Appearance) -> Appearance)
@@ -102,44 +121,8 @@ class HomeRepository(private val context: Context)
         _state.value = _state.value.copy(appearance = appearance)
     }
 
-    private fun pinned(): List<String> =
-        context.resources.getStringArray(R.array.home_apps).toList()
-
-    private fun hidden(): Set<String> =
-        context.resources.getStringArray(R.array.hidden_apps).toSet()
-
-    private fun query(): List<AppEntry>
+    private companion object
     {
-        val manager = context.packageManager
-        val hidden = hidden()
-        // TV apps register LEANBACK_LAUNCHER; a few only register the phone LAUNCHER category.
-        val byPackage = LinkedHashMap<String, ResolveInfo>()
-        for (category in listOf(Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER))
-        {
-            val probe = Intent(Intent.ACTION_MAIN).addCategory(category)
-            for (info in manager.queryIntentActivities(probe, 0))
-            {
-                val activity = info.activityInfo ?: continue
-                val name = activity.packageName
-                if (name == context.packageName || name in hidden) continue
-                byPackage.putIfAbsent(name, info)
-            }
-        }
-
-        Trace.beginSection("glasshome:scan-labels")
-        val labels = byPackage.values.map { it.loadLabel(manager).toString() }
-        Trace.endSection()
-
-        Trace.beginSection("glasshome:scan-build")
-        val entries = byPackage.values.mapIndexed { index, info ->
-            AppEntry(
-                label = labels[index],
-                component = ComponentName(info.activityInfo.packageName, info.activityInfo.name),
-                iconLoader = { info.loadIcon(manager) }
-            )
-        }
-        Trace.endSection()
-
-        return entries
+        private const val TAG = "GlassHome"
     }
 }

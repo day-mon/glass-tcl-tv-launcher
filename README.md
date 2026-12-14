@@ -95,18 +95,22 @@ adb uninstall me.damon.glasshome
 | Where | What |
 | --- | --- |
 | Home, list | Up/Down move, OK opens, long-press OK picks a row up |
+| Home, app actions | Menu opens Hide, App info and Uninstall for the focused row |
 | Rearranging | Up/Down move the row, OK drops it, Back cancels the move |
 | Corner links | INPUTS opens the source list, WI-FI opens the system Wi-Fi page, SETTINGS |
 | Settings | Up/Down between rows, Left/Right between choices, OK applies, Back returns |
 
-Settings has five rows: **Layout** (List or Dock), **Material** (Glass, Clear, Solid), **Icons**
-(Glyphs or Names), **Background** (the photo picker) and **Diagnostics**, plus a shortcut to the
-Android settings themselves.
+Settings includes **Layout** (List or Dock), **Material** (Glass, Clear, Solid), **Icons**
+(Glyphs or Names), **Apps** (hide, restore, app info and uninstall), **Background** (the photo
+picker) and **Diagnostics**, plus a shortcut to the Android settings themselves. Hidden apps keep
+their place in the saved order while they are hidden.
 
 ## Your own photos
 
-The background can be your own photographs. They live on the TV, in the launcher's own folder, so
-personal photos never enter this repository:
+### Local album
+
+Photos can live on the TV, in the launcher's own folder, so personal photos never enter this
+repository:
 
 ```sh
 cd launcher
@@ -114,22 +118,68 @@ cd launcher
 ```
 
 Each photo is resized to 1920x1080, centre cropped and pushed over the same connection the other
-tasks use. Then open **Settings → Background → Photos** on the TV: the grid offers **Built-in** and
-every photo in the album, and **Shuffle** changes the background after you have been away for a while
-(returning from Settings does not count). Choosing a photo by hand switches Shuffle off, so a picture
-you picked stays picked.
+tasks use. Then open **Settings → Background → Photos**: the grid offers **Built-in** and every
+photo in the album.
 
 Sizes measured on this set: about **240 KB per photo**, because the launcher renders at 1920x1080
 (the UI is composed at 1080p and scaled to the panel). A 500 photo trip costs roughly 120 MB, and
 `tvWallpapers` refuses to run if it would leave less than 500 MB free on the TV.
 
-```
-./gradlew tvWallpapersClear   # empty the album again
+```sh
+./gradlew tvWallpapersClear   # clear local photos, the cloud manifest and its cache
 ```
 
 Android TV ships no document picker (this set exposes only a stub for `OPEN_DOCUMENT_TREE`), so the
 folder is the contract. Anything that can write files to the TV can fill it, including
 `Send Files To TV` and `adb push`.
+
+### Cloud albums
+
+For a larger library, `tvAlbum` uploads albums to S3-compatible storage and pushes only a small
+manifest to the TV. Arrange one folder per album:
+
+```text
+Pictures/wallpapers/
+├── landscapes/
+│   ├── alps.jpg
+│   └── coast.heic
+└── family/
+    └── garden.jpg
+```
+
+Configure the AWS CLI with `aws configure` or its normal environment variables, then run:
+
+```sh
+./gradlew tvAlbum \
+  -Pphotos="$HOME/Pictures/wallpapers" \
+  -Pbucket="my-wallpapers" \
+  -Pprefix="glasshome" \
+  -PpublicUrl="https://cdn.example.com/glasshome" \
+  -Pendpoint="https://my-account.r2.cloudflarestorage.com"
+```
+
+`publicUrl` is the public HTTPS prefix that maps to `bucket/prefix`; omit `endpoint` for AWS S3.
+The upload uses your local AWS CLI credentials. **No storage credentials are stored in the APK, the
+manifest or this repository.** The photos therefore need public-read URLs, or an HTTPS proxy that
+you operate. Re-running the task replaces the manifest and uploads changed files without deleting
+other objects from the bucket.
+
+Photos are shrunk only when they exceed 3840x2160 and written at JPEG quality 92. The TV downloads
+the selected photo and prefetches the next two. A least-recently-used cache is capped at **200 MB**;
+downloads stop if they would leave less than **500 MB** free. A failed download leaves the current
+background visible, and cached photos continue to work offline.
+
+### Wallpaper controls
+
+The photo screen provides:
+
+- **Album**, or separate **Day** and **Evening** albums (06:00–17:59 is day).
+- **Shuffle** on/off, changing on return, every 15 minutes, hourly or every four hours.
+- **Never show this photo**, with **Restore hidden** to undo exclusions.
+- Extra darkening behind the labels when a bright photograph needs it.
+
+Choosing a photo by hand switches Shuffle off, so a picture you picked stays picked. Timed shuffle
+remembers its last change across launcher restarts.
 
 ## Diagnostics
 
@@ -220,13 +270,15 @@ screen returns to.
 ```
 launcher/app/src/main/kotlin/me/damon/glasshome/
 ├── GlassHomeApplication.kt     application and a tiny container
-├── data/                       AppOrder, HomeSettings, HomeRepository,
-│                               WallpaperStore, WallpaperRepository, SystemStatsReader
+├── data/                       AppOrder, AppVisibility, HomeSettings, HomeRepository,
+│                               WallpaperStore, WallpaperManifest, WallpaperCache,
+│                               WallpaperRepository, CloudWallpaperClient, SystemStatsReader
 ├── ext/                        list and view helpers, bitmap decoding
 ├── model/                      AppEntry, AppSorter, Appearance, Wallpaper, SystemStats
 ├── ui/                         glyphs, icons, corner links, inputs menu, long press, motion,
 │                               GlassPillView, GlassPillController, WallpaperBackdrop
 ├── ui/home/                    MainActivity, HomeViewModel, AppListAdapter
+├── ui/apps/                    AppsActivity, AppsAdapter
 ├── ui/settings/                SettingsActivity, SettingsViewModel, Diagnostics*
 └── ui/wallpapers/              WallpapersActivity, WallpaperAdapter
 ```
@@ -235,7 +287,7 @@ launcher/app/src/main/kotlin/me/damon/glasshome/
 
 ```sh
 cd launcher
-./gradlew testDebugUnitTest   # 38 JVM tests, Robolectric, no device
+./gradlew testDebugUnitTest   # 56 JVM tests, Robolectric, no device
 ./gradlew tvTest              # 17 instrumented tests, on the TV
 ```
 
@@ -243,11 +295,25 @@ The device tests drive the real remote path, and two of them guard things that w
 every bundled glyph inflates, and that a photo tile has room for its focus pop instead of having the
 ring clipped by the grid. `DiagnosticsPerfTest` fails the build if a reading stops being cheap.
 
+## Linting
+
+```sh
+cd launcher
+./gradlew verify        # detekt + ktlint, the same thing CI runs
+./gradlew ktlintFormat  # apply the formatter
+```
+
+detekt owns analysis (`launcher/config/detekt/detekt.yml`), ktlint owns formatting (`.editorconfig`).
+Every rule is switched on, and the thresholds in `detekt.yml` are the tuned ones. There is no
+baseline: the tree is clean, so any finding fails the build. `.github/workflows/lint.yml` runs
+`./gradlew verify` on every push and pull request.
+
 ## Known limits
 
 - Developed against one set: a TCL Google TV on Android 12 (SDK 31), 4K panel, UI at 1920x1080.
   Other sets should work, but this is the only one it has run on.
-- No document picker to borrow, so photos arrive by folder rather than by browsing the TV.
+- No document picker to borrow, so local photos arrive by folder rather than by browsing the TV.
+- Cloud albums need public HTTPS image URLs; the app has no private S3 credential flow.
 - System-wide CPU is not visible to apps on this set (see [Diagnostics](#diagnostics)).
 - Long-press needs the remote to report key repeats, which the TCL remote does.
 - `adb` over the network drops when the TV sleeps. Wake it before installing.

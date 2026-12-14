@@ -1,0 +1,48 @@
+name: lint
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lint-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: detekt + ktlint
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up JDK
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+
+      # AGP needs a real Android SDK at configuration time, even for a lint-only build.
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Static analysis and formatting
+        working-directory: launcher
+        run: ./gradlew verify --console=plain --stacktrace
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lint-reports
+          path: |
+            launcher/app/build/reports/detekt/
+            launcher/app/build/reports/ktlint/
+          retention-days: 7
+          if-no-files-found: ignore

@@ -1,30 +1,20 @@
 package me.damon.glasshome.ui.home
 
 import android.content.Context
-import android.content.Intent
-import android.graphics.drawable.Drawable
 import android.os.Trace
-import android.util.Log
 import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
-import android.widget.Toast
 import androidx.recyclerview.widget.RecyclerView
-import java.util.concurrent.ConcurrentHashMap
 import me.damon.glasshome.R
-import me.damon.glasshome.ext.move
 import me.damon.glasshome.model.AppEntry
 import me.damon.glasshome.model.Appearance
 import me.damon.glasshome.model.IconStyle
 import me.damon.glasshome.model.LayoutMode
-import me.damon.glasshome.ui.GlyphIcons
 import me.damon.glasshome.ui.IconLibrary
-
-/** Rows without focus sit back so the focused one reads instantly from across the room. */
-private const val TAG = "GlassHome"
 
 private const val ALPHA_LABEL_IDLE = 0.44f
 private const val ALPHA_ICON_IDLE = 0.50f
@@ -36,36 +26,19 @@ private const val ALPHA_MONOGRAM_IDLE = 0.38f
  */
 class AppListAdapter(
     private val context: Context,
-    private val listener: Listener
+    private val focus: RowFocusListener,
+    private val actions: AppActionListener
 ) : RecyclerView.Adapter<AppListAdapter.Holder>()
 {
-    interface Listener
-    {
-        fun onRowFocused(position: Int, content: View)
-
-        fun onRowHorizontalKey(position: Int, keyCode: Int): Boolean
-
-        fun onRowPickedUp(position: Int)
-
-        fun onRowMoved(position: Int)
-
-        fun onRowDropped(entries: List<AppEntry>)
-
-        /** A row was chosen; [content] is the row to animate before the intent goes out. */
-        fun onAppSelected(entry: AppEntry, content: View)
-    }
-
-    private var entries: List<AppEntry> = emptyList()
+    internal var entries: List<AppEntry> = emptyList()
     private var appearance = Appearance()
-    /** Filled on a background thread by [warm], read on the main thread while binding. */
-    private val iconCache = ConcurrentHashMap<String, Drawable>()
 
-    /** Apps with nothing worth drawing: no glyph, no usable mask, so they get a monogram. */
-    private val missingIcons: MutableSet<String> = java.util.Collections.newSetFromMap(ConcurrentHashMap())
-    private val iconSize: Int = context.resources.getDimensionPixelSize(R.dimen.icon_size)
+    private val icons = RowIcons(context)
 
-    var moving: Boolean = false
-        private set
+    /** Long press to pick a row up, d-pad to move it, OK to drop it. */
+    val reorder: RowReorder by lazy(LazyThreadSafetyMode.NONE) { RowReorder(this) }
+
+    internal val focusListener: RowFocusListener get() = focus
 
     fun submit(list: List<AppEntry>)
     {
@@ -99,7 +72,7 @@ class AppListAdapter(
         holder.label.text = entry.label
 
         val showIcons = appearance.icons == IconStyle.GLYPHS
-        val drawable = if (showIcons) iconOf(entry) else null
+        val drawable = if (showIcons) icons.of(entry) else null
         holder.icon.visibility = if (drawable != null) View.VISIBLE else View.GONE
         holder.icon.setImageDrawable(drawable)
         holder.sizedIcon(IconLibrary.isWordmark(entry.packageName))
@@ -108,73 +81,19 @@ class AppListAdapter(
         holder.monogram.text = entry.label.take(1).uppercase()
 
         holder.setFocused(holder.content.hasFocus())
-
         holder.content.setOnClickListener { view ->
-            if (moving) drop() else listener.onAppSelected(entry, view)
+            if (reorder.moving) reorder.drop() else actions.onAppSelected(entry, view)
         }
         Trace.endSection()
     }
 
     override fun getItemCount(): Int = entries.size
 
-    fun pickUp(position: Int)
-    {
-        if (position == RecyclerView.NO_POSITION || moving) return
-        moving = true
-        listener.onRowPickedUp(position)
-    }
-
-    fun drop()
-    {
-        if (!moving) return
-        moving = false
-        listener.onRowDropped(entries)
-    }
-
-    fun move(position: Int, direction: Int)
-    {
-        val list = entries.toMutableList()
-        val target = (position + direction).coerceIn(0, list.lastIndex)
-        if (!list.move(position, target)) return
-
-        entries = list
-        notifyItemMoved(position, target)
-        listener.onRowMoved(target)
-    }
-
-    /** Maps the focused [content] view back to its adapter position. */
-    fun positionOf(view: View?): Int
-    {
-        if (view == null) return RecyclerView.NO_POSITION
-        val row = view.parent as? View ?: return RecyclerView.NO_POSITION
-        val list = row.parent as? RecyclerView ?: return RecyclerView.NO_POSITION
-        return list.getChildViewHolder(row).bindingAdapterPosition
-    }
-
-    private fun iconOf(entry: AppEntry): Drawable?
-    {
-        iconCache[entry.packageName]?.let { return it }
-        if (entry.packageName in missingIcons) return null
-
-        val resolved = loadIcon(entry)
-        if (resolved == null) missingIcons += entry.packageName
-        else iconCache[entry.packageName] = resolved
-        return resolved
-    }
-
-    /**
-     * Loads and masks every icon ahead of time. Called off the main thread once the list is known,
-     * so binding a row only ever reads the cache.
-     */
-    fun warm(entries: List<AppEntry>)
+    /** Loads and masks every icon ahead of time, so binding a row only ever reads the cache. */
+    fun warm(list: List<AppEntry>)
     {
         if (appearance.icons != IconStyle.GLYPHS) return
-        entries.forEach { entry ->
-            if (iconCache.containsKey(entry.packageName) || entry.packageName in missingIcons) return@forEach
-            val resolved = loadIcon(entry)
-            if (resolved == null) missingIcons += entry.packageName
-            else iconCache[entry.packageName] = resolved
-        }
+        icons.warm(list)
     }
 
     /** Rebinds the rows so freshly warmed icons appear, without resetting the list. */
@@ -183,34 +102,7 @@ class AppListAdapter(
         if (itemCount > 0) notifyItemRangeChanged(0, itemCount)
     }
 
-    private fun loadIcon(entry: AppEntry): Drawable? = try
-    {
-        IconLibrary.forPackage(entry.packageName)?.let { return context.getDrawable(it) }
-        val icon = entry.icon ?: return null
-        GlyphIcons.of(icon, iconSize)
-    }
-    catch (error: Exception)
-    {
-        // A malformed glyph or a broken app icon must cost that one row, never the launcher.
-        Log.w(TAG, "no icon for ${entry.packageName}: ${error.message}")
-        null
-    }
-
-    fun launch(entry: AppEntry)
-    {
-        val intent = Intent(Intent.ACTION_MAIN)
-            .addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER)
-            .setComponent(entry.component)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
-        try
-        {
-            context.startActivity(intent)
-        }
-        catch (error: Exception)
-        {
-            Toast.makeText(context, "Can't open ${entry.label}", Toast.LENGTH_SHORT).show()
-        }
-    }
+    fun entryAt(position: Int): AppEntry? = entries.getOrNull(position)
 
     class Holder(
         view: View,
@@ -224,6 +116,15 @@ class AppListAdapter(
 
         private val square: Int = view.resources.getDimensionPixelSize(R.dimen.icon_size)
 
+        init
+        {
+            content.setOnKeyListener { _, keyCode, event -> handleKey(keyCode, event) }
+            content.setOnFocusChangeListener { focusedView, focused ->
+                setFocused(focused)
+                if (focused) reportFocus(focusedView)
+            }
+        }
+
         /** Wordmarks are wide and short, so they get a wider box than the square marks. */
         fun sizedIcon(wordmark: Boolean)
         {
@@ -236,21 +137,6 @@ class AppListAdapter(
             }
         }
 
-        init
-        {
-            content.setOnKeyListener { _, keyCode, event -> handleKey(keyCode, event) }
-            content.setOnFocusChangeListener { focusedView, focused ->
-                setFocused(focused)
-                if (!focused) return@setOnFocusChangeListener
-                // Focus can arrive before the row has been measured; report it once the size is known.
-                focusedView.post {
-                    if (!focusedView.hasFocus()) return@post
-                    val position = bindingAdapterPosition
-                    if (position != RecyclerView.NO_POSITION) adapter.listener.onRowFocused(position, focusedView)
-                }
-            }
-        }
-
         fun setFocused(focused: Boolean)
         {
             label.animate().alpha(if (focused) 1f else ALPHA_LABEL_IDLE).setDuration(160).start()
@@ -258,41 +144,72 @@ class AppListAdapter(
             monogram.animate().alpha(if (focused) 1f else ALPHA_MONOGRAM_IDLE).setDuration(160).start()
         }
 
+        /** Focus can arrive before the row has been measured; report it once the size is known. */
+        private fun reportFocus(focusedView: View)
+        {
+            focusedView.post { if (focusedView.hasFocus()) notifyFocused(focusedView) }
+        }
+
+        private fun notifyFocused(focusedView: View)
+        {
+            val position = bindingAdapterPosition
+            if (position != RecyclerView.NO_POSITION) adapter.focusListener.onRowFocused(position, focusedView)
+        }
+
         private fun handleKey(keyCode: Int, event: KeyEvent): Boolean
         {
             val position = bindingAdapterPosition
             if (position == RecyclerView.NO_POSITION) return false
             val down = event.action == KeyEvent.ACTION_DOWN
-
-            if (adapter.moving)
+            if (keyCode == KeyEvent.KEYCODE_MENU && !adapter.reorder.moving)
             {
-                return when (keyCode)
-                {
-                    KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_LEFT ->
-                    {
-                        if (down) adapter.move(position, -1)
-                        true
-                    }
-                    KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT ->
-                    {
-                        if (down) adapter.move(position, 1)
-                        true
-                    }
-                    KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER ->
-                    {
-                        // Drop on release and swallow both halves, so finishing a move does not open the app.
-                        if (!down) adapter.drop()
-                        true
-                    }
-                    else -> false
-                }
+                if (!down) adapter.entryAt(position)?.let { adapter.actions.onAppMenu(it) }
+                return true
+            }
+            if (adapter.reorder.moving) return moveKey(position, keyCode, down)
+            return horizontalKey(position, keyCode, down)
+        }
+
+        /** While a row is picked up the d-pad reorders instead of moving focus. */
+        private fun moveKey(position: Int, keyCode: Int, down: Boolean): Boolean = when (keyCode)
+        {
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_LEFT ->
+            {
+                if (down) adapter.reorder.move(position, -1)
+                true
             }
 
-            // The dock owns Left/Right; only the list hands them to the corner links.
+            KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT ->
+            {
+                if (down) adapter.reorder.move(position, 1)
+                true
+            }
+
+            // Drop on release and swallow both halves, so finishing a move does not open the app.
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER ->
+            {
+                if (!down) adapter.reorder.drop()
+                true
+            }
+
+            else -> false
+        }
+
+        /** The dock owns Left/Right; only the list hands them to the corner links. */
+        private fun horizontalKey(position: Int, keyCode: Int, down: Boolean): Boolean
+        {
             if (adapter.appearance.layout != LayoutMode.LIST) return false
             if (!down) return false
             if (keyCode != KeyEvent.KEYCODE_DPAD_LEFT && keyCode != KeyEvent.KEYCODE_DPAD_RIGHT) return false
-            return adapter.listener.onRowHorizontalKey(position, keyCode)
+            return adapter.focusListener.onRowHorizontalKey(position, keyCode)
         }
     }
+}
+
+/** Maps the focused [content] view back to its adapter position. */
+fun rowPositionOf(view: View?): Int
+{
+    val row = view?.parent as? View ?: return RecyclerView.NO_POSITION
+    val list = row.parent as? RecyclerView ?: return RecyclerView.NO_POSITION
+    return list.getChildViewHolder(row).bindingAdapterPosition
 }

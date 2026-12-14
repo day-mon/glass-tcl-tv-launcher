@@ -3,7 +3,7 @@ charset = utf-8
 end_of_line = lf
 indent_size = 4
 indent_style = space
-insert_final_newline = false
+insert_final_newline = true
 max_line_length = 120
 tab_width = 4
 ij_continuation_indent_size = 8
@@ -56,6 +56,32 @@ ij_json_spaces_within_brackets = false
 ij_json_wrap_long_lines = false
 
 [{*.kt,*.kts}]
+# ktlint: the Kotlin style rules that survive this project's deliberate Allman braces
+# (`ij_kotlin_lbrace_on_next_line = true`). Everything brace- or wrap-placement related is
+# switched off below because ktlint's formatter only knows K&R. detekt covers what is left.
+ktlint_code_style = ktlint_official
+ktlint_standard_indent = disabled
+ktlint_standard_curly-spacing = disabled
+ktlint_standard_function-signature = disabled
+ktlint_standard_class-signature = disabled
+ktlint_standard_function-start-of-body-spacing = disabled
+ktlint_standard_multiline-expression-wrapping = disabled
+ktlint_standard_argument-list-wrapping = disabled
+ktlint_standard_chain-method-continuation = disabled
+ktlint_standard_wrapping = disabled
+ktlint_standard_binary-expression-wrapping = disabled
+ktlint_standard_property-wrapping = disabled
+ktlint_standard_statement-wrapping = disabled
+ktlint_standard_if-else-wrapping = disabled
+ktlint_standard_if-else-bracing = disabled
+ktlint_standard_multiline-if-else = disabled
+ktlint_standard_when-entry-bracing = disabled
+ktlint_standard_try-catch-finally-spacing = disabled
+ktlint_standard_no-line-break-after-else = disabled
+# `catch` on its own line is this project's style; the rule only knows `} catch`.
+ktlint_standard_keyword-spacing = disabled
+# Extension utility files are lowercase here (`bitmap.kt`, `view.kt`).
+ktlint_standard_filename = disabled
 ij_kotlin_align_in_columns_case_branch = false
 ij_kotlin_align_multiline_binary_operation = false
 ij_kotlin_align_multiline_extends_list = false

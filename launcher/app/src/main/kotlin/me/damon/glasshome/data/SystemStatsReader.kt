@@ -7,9 +7,11 @@ import android.os.StatFs
 import android.os.SystemClock
 import android.system.Os
 import android.system.OsConstants
-import java.io.File
-import java.lang.management.ManagementFactory
+import android.util.Log
 import me.damon.glasshome.model.SystemStats
+import java.io.File
+import java.io.IOException
+import java.lang.management.ManagementFactory
 
 /**
  * Reads what Android lets an ordinary app know about the television it is running on, which is less
@@ -42,8 +44,7 @@ class SystemStatsReader(private val context: Context)
         val cpuPercent = if (previousCpuTime < 0 || previousWallTime < 0)
         {
             0f
-        }
-        else
+        } else
         {
             val wallDelta = now - previousWallTime
             val cpuDelta = cpuTime - previousCpuTime
@@ -67,28 +68,26 @@ class SystemStatsReader(private val context: Context)
     /** MemTotal and MemAvailable, in bytes. */
     private fun memorySample(): Pair<Long, Long>?
     {
-        var total = -1L
-        var available = -1L
-        try
+        val values = try
         {
-            File("/proc/meminfo").useLines { lines ->
-                for (line in lines)
-                {
-                    when
-                    {
-                        line.startsWith("MemTotal:") -> total = kilobytes(line)
-                        line.startsWith("MemAvailable:") -> available = kilobytes(line)
-                    }
-                    if (total >= 0 && available >= 0) break
-                }
-            }
+            File("/proc/meminfo").useLines { lines -> meminfo(lines) }
         }
-        catch (error: Exception)
+        catch (error: IOException)
         {
+            // A kernel this app cannot read from: the caller shows zeroes rather than guessing.
+            Log.w(TAG, "no /proc/meminfo", error)
             return null
         }
+        val total = values["MemTotal:"] ?: return null
+        val available = values["MemAvailable:"] ?: return null
         return if (total > 0 && available >= 0) total to available else null
     }
+
+    /** The two lines this screen needs out of "MemTotal:  1903564 kB". */
+    private fun meminfo(lines: Sequence<String>): Map<String, Long> =
+        lines.filter { it.startsWith("MemTotal:") || it.startsWith("MemAvailable:") }
+            .take(2)
+            .associate { it.substringBefore(':') to kilobytes(it) }
 
     /** This process's resident set, from /proc/self/statm: the second field is resident pages. */
     private fun residentBytes(): Long = try
@@ -97,8 +96,14 @@ class SystemStatsReader(private val context: Context)
         val residentPages = statm.split(' ').getOrNull(1)?.toLongOrNull() ?: 0L
         residentPages * pageSize
     }
-    catch (error: Exception)
+    catch (error: IOException)
     {
+        Log.w(TAG, "no /proc/self/statm", error)
+        0L
+    }
+    catch (error: NumberFormatException)
+    {
+        Log.w(TAG, "unreadable /proc/self/statm", error)
         0L
     }
 
@@ -115,8 +120,14 @@ class SystemStatsReader(private val context: Context)
         {
             ManagementFactory.getOperatingSystemMXBean().systemLoadAverage.toFloat().takeIf { it >= 0f }
         }
-        catch (error: Throwable)
+        catch (error: UnsupportedOperationException)
         {
+            Log.w(TAG, "no load average from the platform", error)
+            null
+        }
+        catch (error: IOException)
+        {
+            Log.w(TAG, "no load average from the platform", error)
             null
         }
         if (loadAverage == null) loadAverage = procLoadAverage()
@@ -127,8 +138,9 @@ class SystemStatsReader(private val context: Context)
     {
         File("/proc/loadavg").readText().substringBefore(' ').toFloatOrNull()
     }
-    catch (error: Exception)
+    catch (error: IOException)
     {
+        Log.w(TAG, "no /proc/loadavg", error)
         null
     }
 
@@ -139,6 +151,14 @@ class SystemStatsReader(private val context: Context)
         while (index < line.length && !line[index].isDigit()) index++
         val start = index
         while (index < line.length && line[index].isDigit()) index++
-        return if (index == start) -1L else line.substring(start, index).toLongOrNull()?.times(1024) ?: -1L
+        return if (index == start) -1L else line.substring(start, index).toLongOrNull()?.times(KILOBYTE) ?: -1L
+    }
+
+    private companion object
+    {
+        private const val TAG = "SystemStats"
+
+        /** /proc reports memory in kibibytes. */
+        private const val KILOBYTE = 1024L
     }
 }

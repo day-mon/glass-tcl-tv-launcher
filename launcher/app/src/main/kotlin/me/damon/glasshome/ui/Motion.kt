@@ -21,8 +21,7 @@ object Motion
         Settings.Global.getFloat(
             context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, DEFAULT
         )
-    }
-    catch (ignored: Exception)
+    } catch (ignored: Exception)
     {
         DEFAULT
     }

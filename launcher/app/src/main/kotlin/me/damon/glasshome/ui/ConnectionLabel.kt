@@ -20,13 +20,15 @@ object ConnectionLabel
             when
             {
                 capabilities == null -> context.getString(R.string.offline)
+
                 capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) ->
                     context.getString(R.string.ethernet)
+
                 capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> ssid(context, fallback)
+
                 else -> fallback
             }
-        }
-        catch (ignored: Exception)
+        } catch (ignored: Exception)
         {
             fallback
         }
@@ -36,7 +38,8 @@ object ConnectionLabel
     {
         val manager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
         val name = manager?.connectionInfo?.ssid?.replace("\"", "")?.trim()
-        if (name.isNullOrEmpty() || name.contains("unknown") || name == "0x") return fallback
+        if (name.isNullOrEmpty()) return fallback
+        if (name.contains("unknown") || name == "0x") return fallback
         return name
     }
 }

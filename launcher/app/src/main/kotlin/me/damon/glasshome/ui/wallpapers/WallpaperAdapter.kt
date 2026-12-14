@@ -13,15 +13,14 @@ import androidx.recyclerview.widget.RecyclerView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import me.damon.glasshome.GlassHomeApplication
 import me.damon.glasshome.R
+import me.damon.glasshome.data.WallpaperRepository
 import me.damon.glasshome.ext.decodePhoto
 import me.damon.glasshome.model.WallpaperPhoto
 import me.damon.glasshome.model.WallpaperState
 
-/**
- * The photo grid: the bundled photograph first, then everything in the album. Thumbnails are decoded
- * small and kept in a small cache, because the originals are far larger than a tile.
- */
+/** Built-in, local, and cloud photos in one remote-navigable grid. */
 class WallpaperAdapter(
     private val activity: ComponentActivity,
     private val onPick: (WallpaperPhoto?) -> Unit
@@ -34,7 +33,7 @@ class WallpaperAdapter(
     fun submit(state: WallpaperState)
     {
         photos = state.photos
-        current = state.current?.file?.name
+        current = state.current?.id
         notifyDataSetChanged()
     }
 
@@ -45,10 +44,9 @@ class WallpaperAdapter(
 
     override fun onBindViewHolder(holder: Holder, position: Int)
     {
-        // The bundled photograph is offered first so the album can be switched off again.
         val photo = photos.getOrNull(position - 1)
         holder.label.text = photo?.label ?: activity.getString(R.string.wallpaper_built_in)
-        holder.itemView.isSelected = if (photo == null) current == null else photo.file.name == current
+        holder.itemView.isSelected = if (photo == null) current == null else photo.id == current
         holder.itemView.setOnClickListener { onPick(photo) }
         holder.itemView.setOnFocusChangeListener { view, focused ->
             val scale = if (focused) 1.03f else 1f
@@ -67,28 +65,38 @@ class WallpaperAdapter(
 
         fun showThumbnail(photo: WallpaperPhoto?, cache: LruCache<String, Bitmap>)
         {
-            val path = photo?.file?.absolutePath
-            thumbnail.tag = path
-            if (photo == null)
+            val id = photo?.id
+            thumbnail.tag = id
+            val cached = photo?.let { cache.get(it.id) }
+            when
             {
-                thumbnail.setImageResource(R.drawable.wallpaper_alpine_small)
-                return
-            }
-
-            cache.get(path)?.let { cached ->
-                thumbnail.setImageBitmap(cached)
-                return
-            }
-
-            thumbnail.setImageDrawable(null)
-            adapter.activity.lifecycleScope.launch {
-                val decoded = withContext(Dispatchers.IO) { decodePhoto(photo.file, THUMB_W, THUMB_H) }
-                // The row may have been recycled onto another photo while this one decoded.
-                if (thumbnail.tag != path || decoded == null) return@launch
-                cache.put(path, decoded)
-                thumbnail.setImageBitmap(decoded)
+                photo == null -> thumbnail.setImageResource(R.drawable.wallpaper_alpine_small)
+                cached != null -> thumbnail.setImageBitmap(cached)
+                else -> load(photo, cache)
             }
         }
+
+        private fun load(photo: WallpaperPhoto, cache: LruCache<String, Bitmap>)
+        {
+            val id = photo.id
+            thumbnail.setImageDrawable(null)
+            val repository = (adapter.activity.application as GlassHomeApplication).container.wallpaperRepository
+            adapter.activity.lifecycleScope.launch {
+                val decoded = decode(repository, photo)
+                // The row may have been rebound while the photo was decoding.
+                if (thumbnail.tag == id && decoded != null)
+                {
+                    cache.put(id, decoded)
+                    thumbnail.setImageBitmap(decoded)
+                }
+            }
+        }
+
+        private suspend fun decode(repository: WallpaperRepository, photo: WallpaperPhoto): Bitmap? =
+            withContext(Dispatchers.IO) {
+                val file = repository.image(photo)
+                file?.let { decodePhoto(it, THUMB_W, THUMB_H) }
+            }
     }
 
     private companion object

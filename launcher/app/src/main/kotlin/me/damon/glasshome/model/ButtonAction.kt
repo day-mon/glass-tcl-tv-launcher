@@ -9,24 +9,34 @@ import android.content.ComponentName
 sealed interface ButtonAction
 {
     data object None : ButtonAction
+
     data object Settings : ButtonAction
+
     data object Wallpapers : ButtonAction
+
     data object Diagnostics : ButtonAction
+
     data object CycleLayout : ButtonAction
+
     data class LaunchApp(val component: ComponentName) : ButtonAction
 
     companion object
     {
-        fun parse(saved: String?): ButtonAction = when
+        private val SIMPLE: Map<String, ButtonAction> = mapOf(
+            NONE to None,
+            SETTINGS to Settings,
+            WALLPAPERS to Wallpapers,
+            DIAGNOSTICS to Diagnostics,
+            LAYOUT to CycleLayout
+        )
+
+        fun parse(saved: String?): ButtonAction
         {
-            saved == NONE -> None
-            saved == SETTINGS -> Settings
-            saved == WALLPAPERS -> Wallpapers
-            saved == DIAGNOSTICS -> Diagnostics
-            saved == LAYOUT -> CycleLayout
-            saved?.startsWith("$APP:") == true ->
-                ComponentName.unflattenFromString(saved.removePrefix("$APP:"))?.let { LaunchApp(it) } ?: None
-            else -> None
+            val value = saved ?: return None
+            SIMPLE[value]?.let { return it }
+            if (!value.startsWith("$APP:")) return None
+            val component = ComponentName.unflattenFromString(value.removePrefix("$APP:"))
+            return if (component == null) None else LaunchApp(component)
         }
     }
 }

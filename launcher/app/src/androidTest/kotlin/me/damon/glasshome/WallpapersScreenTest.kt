@@ -13,7 +13,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
-import java.io.File
 import me.damon.glasshome.data.AppOrder
 import me.damon.glasshome.data.WallpaperStore
 import me.damon.glasshome.ui.wallpapers.WallpapersActivity
@@ -23,6 +22,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 
 /**
  * The photo picker, driven the way the remote drives it. The placement test exists because a focused

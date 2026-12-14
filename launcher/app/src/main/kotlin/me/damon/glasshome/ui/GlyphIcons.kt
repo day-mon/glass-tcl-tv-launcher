@@ -21,6 +21,14 @@ object GlyphIcons
     /** Kept just under opaque so the wallpaper tints the glyph. */
     private const val MAX_ALPHA = 235
 
+    private const val LIGHT_FLOOR = 0.72f
+    private const val LIGHT_RANGE = 0.25f
+    private const val DARK_FLOOR = 0.25f
+    private const val DARK_RANGE = 0.45f
+
+    /** A channel at or below this reads as background rather than ink. */
+    private const val INKED_ALPHA = 40
+
     /** Above this share of light pixels the icon is treated as a coloured logo on a white tile. */
     private const val INVERT_ABOVE = 0.45f
 
@@ -31,8 +39,7 @@ object GlyphIcons
         try
         {
             return bitmapOf(icon, size)
-        }
-        finally
+        } finally
         {
             Trace.endSection()
         }
@@ -55,21 +62,30 @@ object GlyphIcons
         val pixels = IntArray(width * height)
         bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
 
+        val (light, dark) = luminanceOf(pixels)
+        val invert = light.sum() / pixels.size > INVERT_ABOVE
+        paint(pixels, light, dark, invert)
+        bitmap.setPixels(pixels, 0, width, 0, 0, width, height)
+        return isLogo(pixels, width, height)
+    }
+
+    /**
+     * Per pixel: how white it is ([light]) and how far from white ([dark]). Transparent pixels stay
+     * zero, which is what makes the sums below a coverage measure.
+     */
+    private fun luminanceOf(pixels: IntArray): Pair<FloatArray, FloatArray>
+    {
         val light = FloatArray(pixels.size)
         val dark = FloatArray(pixels.size)
-        var lightTotal = 0f
-
         for (index in pixels.indices)
         {
             val pixel = pixels[index]
             val alpha = (pixel ushr 24) and 0xFF
-            if (alpha == 0) continue
-
             val red = (pixel shr 16) and 0xFF
             val green = (pixel shr 8) and 0xFF
             val blue = pixel and 0xFF
             val high = max(red, max(green, blue))
-            if (high == 0) continue
+            if (alpha == 0 || high == 0) continue
 
             val value = high / 255f * (alpha / 255f)
             val saturation = (high - min(red, min(green, blue))) / high.toFloat()
@@ -77,38 +93,37 @@ object GlyphIcons
             // Anything that is not white: how far the pixel sits from a white background.
             val luminance = (0.2126f * red + 0.7152f * green + 0.0722f * blue) / 255f
             dark[index] = (1f - luminance) * (alpha / 255f)
-            lightTotal += light[index]
         }
+        return light to dark
+    }
 
-        val invert = lightTotal / pixels.size > INVERT_ABOVE
-
+    /** White only: the glyph takes the pill's light rather than the brand colour. */
+    private fun paint(pixels: IntArray, light: FloatArray, dark: FloatArray, invert: Boolean)
+    {
         for (index in pixels.indices)
         {
             val alpha = if (invert)
                 (normalise(dark[index], DARK_FLOOR, DARK_RANGE) * MAX_ALPHA).toInt()
             else
                 (normalise(light[index], LIGHT_FLOOR, LIGHT_RANGE) * MAX_ALPHA).toInt()
-            // White only: the glyph takes the pill's light rather than the brand colour.
             pixels[index] = (alpha shl 24) or 0x00FFFFFF
         }
+    }
 
-        bitmap.setPixels(pixels, 0, width, 0, 0, width, height)
-
-        // A logo covers part of the icon; a photograph or a flat tile covers all of it. Sampling the
-        // corners catches the latter cheaply, and the inked fraction catches the former.
-        val corner = { x: Int, y: Int -> ((pixels[y * width + x] ushr 24) and 0xFF) > 40 }
+    /**
+     * A logo covers part of the icon; a photograph or a flat tile covers all of it. Sampling the
+     * corners catches the latter cheaply, and the inked fraction catches the former.
+     */
+    private fun isLogo(pixels: IntArray, width: Int, height: Int): Boolean
+    {
+        val corner = { x: Int, y: Int -> ((pixels[y * width + x] ushr 24) and 0xFF) > INKED_ALPHA }
         val cornersInked = listOf(
             corner(1, 1), corner(width - 2, 1), corner(1, height - 2), corner(width - 2, height - 2)
         ).count { it }
-        val inked = pixels.count { ((it ushr 24) and 0xFF) > 40 }.toFloat() / pixels.size
+        val inked = pixels.count { ((it ushr 24) and 0xFF) > INKED_ALPHA }.toFloat() / pixels.size
         return cornersInked < 4 && inked in 0.02f..0.75f
     }
 
     private fun normalise(value: Float, floor: Float, range: Float): Float =
         ((value - floor) / range).coerceIn(0f, 1f)
-
-    private const val LIGHT_FLOOR = 0.72f
-    private const val LIGHT_RANGE = 0.25f
-    private const val DARK_FLOOR = 0.25f
-    private const val DARK_RANGE = 0.45f
 }
