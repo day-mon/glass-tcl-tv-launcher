@@ -3,6 +3,8 @@ package me.damon.glasshome.data.wallpaper
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.runBlocking
+import me.damon.glasshome.data.apps.AppOrder
+import me.damon.glasshome.data.cloud.FakeB2Transport
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -12,8 +14,6 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import me.damon.glasshome.data.cloud.FakeB2Transport
-import me.damon.glasshome.data.apps.AppOrder
 
 @RunWith(RobolectricTestRunner::class)
 class WallpaperSyncTest
@@ -31,7 +31,7 @@ class WallpaperSyncTest
         transport = FakeB2Transport()
         transport.manifest = manifest()
         repository = WallpaperRepository(context, transport)
-        repository.albums.setManifestUrl("https://cdn.example.com/manifest.json")
+        repository.manifestSource.set("https://cdn.example.com/manifest.json")
     }
 
     @Test

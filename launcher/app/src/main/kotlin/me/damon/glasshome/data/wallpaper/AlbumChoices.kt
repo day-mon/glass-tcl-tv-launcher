@@ -11,14 +11,6 @@ class AlbumChoices(
     private val onChanged: () -> Unit
 )
 {
-    fun manifestUrl(): String = prefs.getString(KEY_MANIFEST_URL, null).orEmpty()
-
-    fun setManifestUrl(url: String)
-    {
-        prefs.edit().putString(KEY_MANIFEST_URL, url).apply()
-        onChanged()
-    }
-
     fun selected(): String = prefs.getString(KEY_ALBUM, null) ?: DEVICE_ALBUM_ID
 
     fun day(): String = prefs.getString(KEY_DAY_ALBUM, null) ?: selected()
@@ -61,7 +53,6 @@ class AlbumChoices(
 
     private companion object
     {
-        private const val KEY_MANIFEST_URL = "wallpaper_manifest_url"
         private const val KEY_ALBUM = "wallpaper_album"
         private const val KEY_DAY_ALBUM = "wallpaper_day_album"
         private const val KEY_EVENING_ALBUM = "wallpaper_evening_album"

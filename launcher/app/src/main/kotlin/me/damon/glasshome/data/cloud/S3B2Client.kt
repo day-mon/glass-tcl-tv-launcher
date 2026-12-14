@@ -19,17 +19,6 @@ import io.ktor.http.HttpStatusCode
 import org.json.JSONObject
 import java.io.File
 
-interface B2Transport
-{
-    suspend fun authorize(config: B2Config): B2Session
-
-    suspend fun upload(session: B2Session, file: File, key: String)
-
-    suspend fun delete(session: B2Session, key: String)
-
-    suspend fun fetchText(url: String): String?
-}
-
 /** Native-suspend S3 operations for B2, plus unsigned public manifest downloads. */
 class S3B2Client(
     private val httpClient: HttpClient = HttpClient(CIO) {
@@ -72,7 +61,7 @@ class S3B2Client(
         val response = httpClient.get(url)
         if (response.status == HttpStatusCode.NotFound) return null
         val body = response.textOrThrow()
-        if (body.length > MAX_MANIFEST_BYTES) throw PhotoManagerError("Manifest is too large", 502)
+        if (body.length > MAX_MANIFEST_BYTES) throw PhotoManagerError("Manifest is too large", HTTP_BAD_GATEWAY)
         return body
     }
 
@@ -95,9 +84,9 @@ class S3B2Client(
     private suspend fun HttpResponse.textOrThrow(): String
     {
         val text = bodyAsText()
-        if (status.value in 200..299) return text
+        if (status.value in HTTP_OK_RANGE) return text
         val message = try { JSONObject(text).optString("message") } catch (_: Exception) { "" }
-        throw PhotoManagerError(message.ifBlank { "Download failed (${status.value})" }, 502)
+        throw PhotoManagerError(message.ifBlank { "Download failed (${status.value})" }, HTTP_BAD_GATEWAY)
     }
 
     private class B2CredentialsProvider(config: B2Config) : CredentialsProvider
@@ -115,5 +104,6 @@ class S3B2Client(
         private const val CONNECT_TIMEOUT_MS = 15_000L
         private const val REQUEST_TIMEOUT_MS = 60_000L
         private const val MAX_MANIFEST_BYTES = 2 * 1024 * 1024
+        private val HTTP_OK_RANGE = 200..299
     }
 }

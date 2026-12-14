@@ -1,9 +1,9 @@
 package me.damon.glasshome.data.settings
 
 import android.content.Context
+import me.damon.glasshome.data.apps.AppOrder
 import me.damon.glasshome.model.settings.ButtonAction
 import me.damon.glasshome.model.settings.persisted
-import me.damon.glasshome.data.apps.AppOrder
 
 /**
  * What the remote's extra buttons do, keyed by the Android keycode they arrive as. A button only

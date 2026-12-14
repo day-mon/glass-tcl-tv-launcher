@@ -2,8 +2,8 @@ package me.damon.glasshome.data.wallpaper
 
 import android.content.Context
 import android.content.SharedPreferences
-import java.io.File
 import me.damon.glasshome.data.apps.AppOrder
+import java.io.File
 
 /**
  * Wallpaper storage, in the three parts that change for different reasons: the photos on this
@@ -18,6 +18,7 @@ class WallpaperStore(
     val albums = LocalAlbum(folder, prefs)
     val shuffle = ShuffleSettings(prefs)
     val choices = AlbumChoices(prefs, onChoicesChanged)
+    val manifest = ManifestSource(prefs)
 
     companion object
     {

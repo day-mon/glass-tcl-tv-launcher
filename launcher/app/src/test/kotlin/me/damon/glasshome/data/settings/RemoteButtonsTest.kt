@@ -3,6 +3,7 @@ package me.damon.glasshome.data.settings
 import android.content.ComponentName
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import me.damon.glasshome.data.apps.AppOrder
 import me.damon.glasshome.model.settings.ButtonAction
 import me.damon.glasshome.model.settings.persisted
 import org.junit.Assert.assertEquals
@@ -11,7 +12,6 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import me.damon.glasshome.data.apps.AppOrder
 
 @RunWith(RobolectricTestRunner::class)
 class RemoteButtonsTest

@@ -10,12 +10,14 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import me.damon.glasshome.data.cloud.B2Transport
+import me.damon.glasshome.data.cloud.PhotoManagerError
+import me.damon.glasshome.data.cloud.S3B2Client
 import me.damon.glasshome.model.wallpaper.ShuffleInterval
 import me.damon.glasshome.model.wallpaper.WallpaperPhoto
 import me.damon.glasshome.model.wallpaper.WallpaperState
 import java.io.File
-import me.damon.glasshome.data.cloud.S3B2Client
-import me.damon.glasshome.data.cloud.B2Transport
+import java.io.IOException
 
 /** The wallpaper state the screens read, and the actions the owner can take on it. */
 class WallpaperRepository(context: Context, manifestTransport: B2Transport? = null)
@@ -36,6 +38,9 @@ class WallpaperRepository(context: Context, manifestTransport: B2Transport? = nu
     /** Album choices the owner makes: which album, the day/evening pair, hidden photos. */
     val albums: AlbumChoices get() = store.choices
 
+    /** Where the published manifest is read from. */
+    val manifestSource: ManifestSource get() = store.manifest
+
     private val _state = MutableStateFlow(library.read())
     val state: StateFlow<WallpaperState> = _state.asStateFlow()
 
@@ -53,10 +58,10 @@ class WallpaperRepository(context: Context, manifestTransport: B2Transport? = nu
     /** Fetches the published manifest; an offline or invalid response leaves the last one intact. */
     suspend fun sync(force: Boolean = false): Boolean
     {
-        val url = store.choices.manifestUrl()
+        val url = store.manifest.url()
         if (url.isBlank()) return false
         val now = SystemClock.elapsedRealtime()
-        if (!force && lastSyncAt > 0L && now - lastSyncAt < SYNC_THROTTLE_MS) return true
+        if (isThrottled(force, now)) return true
         return try
         {
             val text = manifestTransport.value.fetchText(url) ?: return false
@@ -71,11 +76,24 @@ class WallpaperRepository(context: Context, manifestTransport: B2Transport? = nu
             refresh()
             true
         }
-        catch (error: Exception)
+        catch (error: IOException)
         {
             Log.w(TAG, "cloud manifest sync failed", error)
             false
         }
+        catch (error: PhotoManagerError)
+        {
+            Log.w(TAG, "cloud manifest sync refused", error)
+            false
+        }
+    }
+
+    /** One sync a minute is enough, unless the owner asked for one. */
+    private fun isThrottled(force: Boolean, now: Long): Boolean
+    {
+        if (force) return false
+        if (lastSyncAt <= 0L) return false
+        return now - lastSyncAt < SYNC_THROTTLE_MS
     }
 
     fun choose(photo: WallpaperPhoto?)

@@ -9,6 +9,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import me.damon.glasshome.BuildConfig
+import me.damon.glasshome.data.apps.AppOrder
+import me.damon.glasshome.data.apps.AppScanner
+import me.damon.glasshome.data.apps.AppVisibility
 import me.damon.glasshome.model.apps.AppEntry
 import me.damon.glasshome.model.apps.AppSorter
 import me.damon.glasshome.model.home.Appearance
@@ -16,9 +19,6 @@ import me.damon.glasshome.model.home.HomeState
 import me.damon.glasshome.model.home.IconStyle
 import me.damon.glasshome.model.home.LayoutMode
 import me.damon.glasshome.model.home.PillMaterial
-import me.damon.glasshome.data.apps.AppOrder
-import me.damon.glasshome.data.apps.AppVisibility
-import me.damon.glasshome.data.apps.AppScanner
 
 /**
  * The single source of truth for the home screen: which apps are installed, in what order, and how

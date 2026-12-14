@@ -16,10 +16,10 @@ import me.damon.glasshome.GlassHomeApplication
 import me.damon.glasshome.R
 import me.damon.glasshome.data.settings.RemoteButtons
 import me.damon.glasshome.model.home.Appearance
-import me.damon.glasshome.model.settings.ButtonAction
 import me.damon.glasshome.model.home.IconStyle
 import me.damon.glasshome.model.home.LayoutMode
 import me.damon.glasshome.model.home.PillMaterial
+import me.damon.glasshome.model.settings.ButtonAction
 import me.damon.glasshome.model.settings.persisted
 import me.damon.glasshome.ui.RemoteKeys
 import me.damon.glasshome.ui.WallpaperBackdrop

@@ -2,6 +2,7 @@ package me.damon.glasshome.data.wallpaper
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import me.damon.glasshome.data.apps.AppOrder
 import me.damon.glasshome.model.wallpaper.AlbumSlot
 import me.damon.glasshome.model.wallpaper.ShuffleInterval
 import me.damon.glasshome.model.wallpaper.WallpaperPhoto
@@ -12,7 +13,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.File
-import me.damon.glasshome.data.apps.AppOrder
 
 @RunWith(RobolectricTestRunner::class)
 class WallpaperChoicesTest

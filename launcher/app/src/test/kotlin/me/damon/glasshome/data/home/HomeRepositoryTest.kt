@@ -7,6 +7,7 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.ResolveInfo
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.runBlocking
+import me.damon.glasshome.data.apps.AppOrder
 import me.damon.glasshome.model.home.IconStyle
 import me.damon.glasshome.model.home.LayoutMode
 import me.damon.glasshome.model.home.PillMaterial
@@ -17,7 +18,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
-import me.damon.glasshome.data.apps.AppOrder
 
 @RunWith(RobolectricTestRunner::class)
 class HomeRepositoryTest

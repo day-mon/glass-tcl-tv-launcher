@@ -38,7 +38,7 @@ class B2PhotoServiceTest
         val json = service.configJson().toString()
 
         assertFalse(config().applicationKey in json)
-        assertEquals(config().manifestUrl, service.configJson().getString("manifestUrl"))
+        assertEquals(B2Paths(config()).manifestUrl, service.configJson().getString("manifestUrl"))
     }
 
     @Test

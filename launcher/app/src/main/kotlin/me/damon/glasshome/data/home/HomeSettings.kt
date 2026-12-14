@@ -2,11 +2,11 @@ package me.damon.glasshome.data.home
 
 import android.content.Context
 import android.content.SharedPreferences
+import me.damon.glasshome.data.apps.AppOrder
 import me.damon.glasshome.model.home.Appearance
 import me.damon.glasshome.model.home.IconStyle
 import me.damon.glasshome.model.home.LayoutMode
 import me.damon.glasshome.model.home.PillMaterial
-import me.damon.glasshome.data.apps.AppOrder
 
 /** Where the appearance choices are stored, next to the saved app order. */
 class HomeSettings(context: Context)

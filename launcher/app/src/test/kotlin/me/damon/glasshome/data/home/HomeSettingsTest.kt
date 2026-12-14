@@ -2,6 +2,7 @@ package me.damon.glasshome.data.home
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import me.damon.glasshome.data.apps.AppOrder
 import me.damon.glasshome.model.home.Appearance
 import me.damon.glasshome.model.home.IconStyle
 import me.damon.glasshome.model.home.LayoutMode
@@ -11,7 +12,6 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import me.damon.glasshome.data.apps.AppOrder
 
 @RunWith(RobolectricTestRunner::class)
 class HomeSettingsTest
