@@ -15,6 +15,7 @@ const queue = document.querySelector("#queue");
 htmx.config.allowEval = false;
 htmx.config.responseTargetUnsetsError = false;
 let selectedFiles = [];
+let attemptedFiles = [];
 let uploadInProgress = false;
 
 async function request(path, options = {}) {
@@ -209,6 +210,14 @@ function chooseFiles(files, updateInput = false) {
     if (uploadInProgress) return;
     if (updateInput) fileInput.files = files;
     selectedFiles = Array.from(files);
+    renderQueue();
+    updateUploadButton();
+    if (selectedFiles.length > 0) {
+        showNotice(`${selectedFiles.length} selected. Tap “${uploadButton.textContent}” to publish.`);
+    }
+}
+
+function renderQueue() {
     queue.replaceChildren(
         ...selectedFiles.map((file) => {
             const size = file.size < 1024 * 1024
@@ -217,10 +226,6 @@ function chooseFiles(files, updateInput = false) {
             return element("div", "queue-item", `${file.name} · ${size}`);
         }),
     );
-    updateUploadButton();
-    if (selectedFiles.length > 0) {
-        showNotice(`${selectedFiles.length} selected. Tap “${uploadButton.textContent}” to publish.`);
-    }
 }
 
 function setUploading(uploading) {
@@ -242,6 +247,23 @@ function resetSelection() {
     queue.replaceChildren();
     updateUploadButton();
 }
+
+document.body.addEventListener("glasshome:upload-retain-failed", (event) => {
+    const indexes = event.detail.indexes || [];
+    const failedFiles = indexes.map((index) => attemptedFiles[index]).filter(Boolean);
+    attemptedFiles = [];
+    if (failedFiles.length === 0) {
+        resetSelection();
+        return;
+    }
+
+    const transfer = new DataTransfer();
+    failedFiles.forEach((file) => transfer.items.add(file));
+    fileInput.files = transfer.files;
+    selectedFiles = failedFiles;
+    renderQueue();
+    updateUploadButton();
+});
 
 fileInput.addEventListener("change", () => chooseFiles(fileInput.files));
 albumNameInput.addEventListener("input", updateUploadButton);
@@ -276,6 +298,7 @@ uploadForm.addEventListener("htmx:beforeRequest", (event) => {
         event.preventDefault();
         return;
     }
+    attemptedFiles = [...selectedFiles];
     setUploading(true);
     showNotice(`Uploading ${selectedFiles.length} photo${selectedFiles.length === 1 ? "" : "s"} to ${album}…`);
 });
@@ -291,10 +314,7 @@ htmx.on("#uploadForm", "htmx:xhr:progress", (event) => {
 uploadForm.addEventListener("htmx:afterRequest", async (event) => {
     const { successful, xhr } = event.detail;
     setUploading(false);
-    if (successful) {
-        resetSelection();
-        return;
-    }
+    if (successful) return;
 
     if (xhr.status === 0) {
         showNotice("Network error. Your selection is still here; try again.", "error");

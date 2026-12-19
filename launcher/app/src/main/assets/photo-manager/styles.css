@@ -473,8 +473,30 @@ details.panel[open] summary {
     color: var(--success);
 }
 
-.notice .error-text {
+.notice .error-text,
+.notice .failure-list {
     color: var(--danger);
+}
+
+.notice .warning-text {
+    color: var(--accent);
+}
+
+.upload-file-list {
+    margin: 8px 0 0;
+    padding-left: 20px;
+    color: var(--text-muted);
+    font-size: 0.85rem;
+}
+
+.upload-file-list li {
+    overflow-wrap: anywhere;
+}
+
+.notice small {
+    display: block;
+    margin-top: 8px;
+    color: var(--text-muted);
 }
 
 @media (max-width: 700px) {

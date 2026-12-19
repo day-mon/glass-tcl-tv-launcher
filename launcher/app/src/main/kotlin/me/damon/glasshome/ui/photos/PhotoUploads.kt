@@ -18,7 +18,8 @@ import java.util.UUID
 /** Streams multipart photos through one temporary file at a time, with a hard per-photo ceiling. */
 class PhotoUploads(
     private val context: Context,
-    private val service: B2PhotoService
+    private val service: B2PhotoService,
+    private val publish: suspend (String, String, File) -> JSONObject = service::upload
 )
 {
     suspend fun receive(call: ApplicationCall): UploadResult
@@ -27,7 +28,8 @@ class PhotoUploads(
         return try
         {
             val sent = readParts(call, original)
-            UploadResult(requireNotNull(sent.published), sent.album, sent.count)
+            val manifest = sent.publishedManifest ?: service.library()
+            UploadResult(manifest, sent.album, sent.published, sent.failures)
         }
         finally
         {
@@ -42,7 +44,7 @@ class PhotoUploads(
             absorb(part, sent, original)
             part.dispose()
         }
-        if (sent.count == 0) throw PhotoManagerError("Choose a photo first")
+        if (sent.attempted == 0) throw PhotoManagerError("Choose a photo first")
         return sent
     }
 
@@ -59,13 +61,25 @@ class PhotoUploads(
     private suspend fun save(part: PartData.FileItem, sent: Sent, original: File)
     {
         val label = part.originalFileName ?: DEFAULT_LABEL
-        original.parentFile?.mkdirs()
-        part.provider().toInputStream().use { input ->
-            original.outputStream().buffered().use { output -> copyLimited(input, output) }
+        val index = sent.attempted
+        sent.attempted += 1
+        try
+        {
+            original.parentFile?.mkdirs()
+            part.provider().toInputStream().use { input ->
+                original.outputStream().buffered().use { output -> copyLimited(input, output) }
+            }
+            sent.publishedManifest = publish(sent.album, label, original)
+            sent.published += label
         }
-        sent.published = service.upload(sent.album, label, original)
-        sent.count += 1
-        original.delete()
+        catch (error: PhotoManagerError)
+        {
+            sent.failures += UploadFailure(index, label, error.message)
+        }
+        finally
+        {
+            original.delete()
+        }
     }
 
     private fun copyLimited(input: InputStream, output: OutputStream)
@@ -85,8 +99,10 @@ class PhotoUploads(
     private class Sent
     {
         var album = ""
-        var count = 0
-        var published: JSONObject? = null
+        var attempted = 0
+        var publishedManifest: JSONObject? = null
+        val published = mutableListOf<String>()
+        val failures = mutableListOf<UploadFailure>()
     }
 
     private companion object

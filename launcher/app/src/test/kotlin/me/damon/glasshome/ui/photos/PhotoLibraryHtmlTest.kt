@@ -34,7 +34,8 @@ class PhotoLibraryHtmlTest
             )
         )
 
-        val html = PhotoLibraryHtml.uploaded(UploadResult(manifest, albumLabel, 1))
+        val result = UploadResult(manifest, albumLabel, listOf("one.jpg"), emptyList())
+        val html = PhotoLibraryHtml.uploaded(result)
 
         assertTrue("id=\"photoCount\"" in html)
         assertTrue("id=\"notice\"" in html)
@@ -46,7 +47,7 @@ class PhotoLibraryHtmlTest
         assertTrue("&lt;script&gt;" in html)
         assertTrue("&lt;img src=x" in html)
 
-        val error = PhotoLibraryHtml.failed(albumLabel)
+        val error = UploadNoticeHtml.failed(albumLabel)
         assertTrue("class=\"error-text\"" in error)
         assertFalse("<script>" in error)
         assertTrue("&lt;script&gt;" in error)

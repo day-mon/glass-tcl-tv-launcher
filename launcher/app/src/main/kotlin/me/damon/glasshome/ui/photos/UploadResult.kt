@@ -2,9 +2,14 @@ package me.damon.glasshome.ui.photos
 
 import org.json.JSONObject
 
-/** The published library after one multipart request, plus what the browser should announce. */
+/** The actual library and per-file outcomes after one multipart request. */
 data class UploadResult(
     val manifest: JSONObject,
     val album: String,
-    val count: Int
+    val published: List<String>,
+    val failures: List<UploadFailure>
 )
+{
+    val count: Int
+        get() = published.size
+}

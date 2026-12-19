@@ -140,7 +140,8 @@ shows a QR code, your phone scans it, and the browser that opens can configure t
 upload photos. Nothing is installed on the phone, and the server only runs while that screen is open.
 The upload form uses vendored htmx 2.0.10 and response-targets assets (no CDN) for multipart
 progress, loading indicators, HTTP error fragments, and hypermedia library updates; several photos
-stream through one temporary TV file at a time.
+stream through one temporary TV file at a time. Files publish independently: the result names both
+outcomes, later files continue after an unreadable photo, and only failed files stay selected for retry.
 
 The bucket is private. Two keys are used, both scoped to one bucket and one prefix:
 
@@ -276,7 +277,7 @@ launcher/app/src/main/kotlin/me/damon/glasshome/
 
 ```sh
 cd launcher
-./gradlew testDebugUnitTest   # 66 JVM tests, Robolectric, no device
+./gradlew testDebugUnitTest   # 68 JVM tests, Robolectric, no device
 ./gradlew tvTest              # 17 instrumented tests, on the TV
 ```
 

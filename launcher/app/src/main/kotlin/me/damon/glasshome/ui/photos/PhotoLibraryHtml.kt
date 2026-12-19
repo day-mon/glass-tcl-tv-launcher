@@ -15,10 +15,6 @@ object PhotoLibraryHtml
         appendAlbums(result.manifest)
     }
 
-    fun failed(message: String): String =
-        "<span class=\"error-text\">${escape(message)}<br>" +
-            "<small>Your selection is still here; try again.</small></span>"
-
     private fun StringBuilder.appendMetadata(result: UploadResult)
     {
         append("<span id=\"photoCount\" class=\"muted\" hx-swap-oob=\"outerHTML\">")
@@ -28,13 +24,7 @@ object PhotoLibraryHtml
         append("<div id=\"emptyLibrary\" class=\"empty\" hx-swap-oob=\"outerHTML\"")
         if ((result.manifest.optJSONArray(ALBUMS)?.length() ?: 0) > 0) append(" hidden")
         append(">No published photos yet. Choose an album name above and add your first photo.</div>")
-        append("<div id=\"notice\" class=\"notice\" role=\"status\" aria-live=\"polite\" ")
-        append("hx-swap-oob=\"outerHTML\"><span class=\"success-text\">Published ")
-        append(result.count)
-        append(photoLabel(result.count))
-        append(" to ")
-        append(escape(result.album))
-        append("</span></div>")
+        append(UploadNoticeHtml.render(result))
     }
 
     private fun StringBuilder.appendAlbums(manifest: JSONObject)

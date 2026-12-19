@@ -65,17 +65,7 @@ class PhotoManagerRoutes(
         post("/api/config") { saveConfig(call) }
         get("/api/library") { call.reply(service.library()) }
         get("/api/photo") { call.respondBytes(service.photoBytes(call.request.queryParameters["key"].orEmpty())) }
-        post("/api/upload") {
-            val result = uploads.receive(call)
-            if (call.request.headers["HX-Request"] == "true")
-            {
-                call.respondText(PhotoLibraryHtml.uploaded(result), ContentType.Text.Html)
-            }
-            else
-            {
-                call.reply(JSONObject(result.manifest.toString()).put("uploaded", result.count))
-            }
-        }
+        post("/api/upload") { call.respondUpload(uploads.receive(call)) }
         post("/api/album/rename") {
             val values = call.receiveParameters()
             call.reply(service.renameAlbum(values["id"].orEmpty(), values["label"].orEmpty()))
@@ -133,11 +123,33 @@ class PhotoManagerRoutes(
         respondText(json.toString(), ContentType.Application.Json, status)
     }
 
+    private suspend fun ApplicationCall.respondUpload(result: UploadResult)
+    {
+        val status = UploadResultHttp.status(result)
+        if (request.headers["HX-Request"] == "true")
+        {
+            response.headers.append("HX-Trigger", UploadResultHttp.retentionEvent(result))
+            val html = if (status == HttpStatusCode.OK)
+            {
+                PhotoLibraryHtml.uploaded(result)
+            }
+            else
+            {
+                UploadNoticeHtml.failed(result)
+            }
+            respondText(html, ContentType.Text.Html, status)
+        }
+        else
+        {
+            reply(UploadResultHttp.json(result), status)
+        }
+    }
+
     private suspend fun ApplicationCall.replyProblem(text: String, status: HttpStatusCode)
     {
         if (request.headers["HX-Request"] == "true")
         {
-            respondText(PhotoLibraryHtml.failed(text), ContentType.Text.Html, status)
+            respondText(UploadNoticeHtml.failed(text), ContentType.Text.Html, status)
         }
         else
         {
@@ -145,7 +157,7 @@ class PhotoManagerRoutes(
         }
     }
 
-    fun problem(text: String): JSONObject = JSONObject().put(MESSAGE, text)
+    private fun problem(text: String): JSONObject = JSONObject().put(MESSAGE, text)
 
     private companion object
     {
