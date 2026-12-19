@@ -324,9 +324,44 @@ details.panel[open] summary {
     white-space: nowrap;
 }
 
-#uploadButton {
+.upload-actions {
+    display: grid;
     grid-column: 1;
+    gap: 12px;
+    justify-items: start;
+    width: 100%;
+}
+
+#uploadButton {
     justify-self: start;
+}
+
+.upload-progress {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+}
+
+.upload-progress.htmx-indicator {
+    visibility: hidden;
+    opacity: 0;
+}
+
+.upload-progress.htmx-request {
+    visibility: visible;
+    opacity: 1;
+}
+
+.upload-progress progress {
+    width: min(220px, 100%);
+    height: 8px;
+    accent-color: var(--accent);
+}
+
+.dropzone.uploading {
+    cursor: wait;
+    opacity: 0.6;
 }
 
 /* Published library */
@@ -434,13 +469,11 @@ details.panel[open] summary {
     display: none;
 }
 
-.notice.success {
-    border-color: rgb(175 210 181 / 35%);
+.notice .success-text {
     color: var(--success);
 }
 
-.notice.error {
-    border-color: rgb(239 170 162 / 40%);
+.notice .error-text {
     color: var(--danger);
 }
 
@@ -466,6 +499,7 @@ details.panel[open] summary {
     .dropzone,
     .upload-panel > label,
     .queue,
+    .upload-actions,
     #uploadButton {
         grid-column: 1;
         grid-row: auto;

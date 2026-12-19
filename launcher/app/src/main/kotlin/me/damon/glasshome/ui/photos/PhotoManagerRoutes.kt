@@ -36,10 +36,10 @@ class PhotoManagerRoutes(
     {
         app.install(StatusPages) {
             exception<PhotoManagerError> { call, error ->
-                call.reply(problem(error.message), HttpStatusCode.fromValue(error.status))
+                call.replyProblem(error.message, HttpStatusCode.fromValue(error.status))
             }
             exception<Exception> { call, error ->
-                call.reply(problem(error.message ?: FAILED), HttpStatusCode.InternalServerError)
+                call.replyProblem(error.message ?: FAILED, HttpStatusCode.InternalServerError)
             }
         }
         app.intercept(ApplicationCallPipeline.Setup) {
@@ -57,13 +57,25 @@ class PhotoManagerRoutes(
         get("/") { assets.respond(call, "index.html") }
         get("/styles.css") { assets.respond(call, "styles.css") }
         get("/app.js") { assets.respond(call, "app.js") }
+        get("/htmx.min.js") { assets.respond(call, "htmx.min.js") }
+        get("/response-targets.js") { assets.respond(call, "response-targets.js") }
         get("/outfit.ttf") { assets.respond(call, "outfit.ttf") }
         get("/pair") { pairUp(call) }
         get("/api/config") { call.reply(service.configJson()) }
         post("/api/config") { saveConfig(call) }
         get("/api/library") { call.reply(service.library()) }
         get("/api/photo") { call.respondBytes(service.photoBytes(call.request.queryParameters["key"].orEmpty())) }
-        post("/api/upload") { call.reply(uploads.receive(call)) }
+        post("/api/upload") {
+            val result = uploads.receive(call)
+            if (call.request.headers["HX-Request"] == "true")
+            {
+                call.respondText(PhotoLibraryHtml.uploaded(result), ContentType.Text.Html)
+            }
+            else
+            {
+                call.reply(JSONObject(result.manifest.toString()).put("uploaded", result.count))
+            }
+        }
         post("/api/album/rename") {
             val values = call.receiveParameters()
             call.reply(service.renameAlbum(values["id"].orEmpty(), values["label"].orEmpty()))
@@ -121,7 +133,19 @@ class PhotoManagerRoutes(
         respondText(json.toString(), ContentType.Application.Json, status)
     }
 
-    private fun problem(text: String): JSONObject = JSONObject().put(MESSAGE, text)
+    private suspend fun ApplicationCall.replyProblem(text: String, status: HttpStatusCode)
+    {
+        if (request.headers["HX-Request"] == "true")
+        {
+            respondText(PhotoLibraryHtml.failed(text), ContentType.Text.Html, status)
+        }
+        else
+        {
+            reply(problem(text), status)
+        }
+    }
+
+    fun problem(text: String): JSONObject = JSONObject().put(MESSAGE, text)
 
     private companion object
     {

@@ -7,10 +7,15 @@ const albumNameInput = document.querySelector("#albumName");
 const fileInput = document.querySelector("#fileInput");
 const dropzone = document.querySelector("#dropzone");
 const uploadButton = document.querySelector("#uploadButton");
+const uploadForm = document.querySelector("#uploadForm");
+const uploadProgress = document.querySelector("#uploadProgress");
+const uploadProgressText = document.querySelector("#uploadProgressText");
 const queue = document.querySelector("#queue");
-const notice = document.querySelector("#notice");
 
+htmx.config.allowEval = false;
+htmx.config.responseTargetUnsetsError = false;
 let selectedFiles = [];
+let uploadInProgress = false;
 
 async function request(path, options = {}) {
     const response = await fetch(path, options);
@@ -28,8 +33,10 @@ function postForm(path, fields) {
 }
 
 function showNotice(message, type = "") {
-    notice.textContent = message;
-    notice.className = `notice ${type}`.trim();
+    // htmx out-of-band swaps replace this element, so never retain a stale reference.
+    const notice = document.querySelector("#notice");
+    notice.className = "notice";
+    notice.replaceChildren(element("span", type ? `${type}-text` : "", message));
 }
 
 function element(tag, className, text) {
@@ -84,8 +91,8 @@ function renderAlbum(album) {
 
     const actions = element("div", "album-actions");
     actions.append(
-        actionButton("Rename", () => renameAlbum(album)),
-        actionButton("Delete", () => deleteAlbum(album), "danger"),
+        actionButton("Rename", "rename", "", album),
+        actionButton("Delete", "delete-album", "danger", album),
     );
     header.append(title, actions);
 
@@ -105,18 +112,34 @@ function renderPhoto(album, photo) {
     const body = element("div", "photo-body");
     body.append(
         element("span", "photo-name", photo.label),
-        actionButton("Remove", () => deletePhoto(album, photo), "danger"),
+        actionButton("Remove", "delete-photo", "danger", album, photo),
     );
     root.append(image, body);
     return root;
 }
 
-function actionButton(label, onClick, className = "") {
+function actionButton(label, action, className, album, photo) {
     const button = element("button", className, label);
     button.type = "button";
-    button.addEventListener("click", onClick);
+    button.dataset.action = action;
+    button.dataset.album = album.id;
+    button.dataset.albumLabel = album.label;
+    if (photo) {
+        button.dataset.photo = photo.id;
+        button.dataset.photoLabel = photo.label;
+    }
     return button;
 }
+
+albumsRoot.addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-action]");
+    if (!button) return;
+    const album = { id: button.dataset.album, label: button.dataset.albumLabel };
+    const photo = { id: button.dataset.photo, label: button.dataset.photoLabel };
+    if (button.dataset.action === "rename") renameAlbum(album);
+    if (button.dataset.action === "delete-album") deleteAlbum(album);
+    if (button.dataset.action === "delete-photo") deletePhoto(album, photo);
+});
 
 async function renameAlbum(album) {
     const label = prompt("Album name", album.label);
@@ -172,59 +195,111 @@ configForm.addEventListener("submit", async (event) => {
     }
 });
 
-function chooseFiles(files) {
+function updateUploadButton() {
+    const count = selectedFiles.length;
+    uploadButton.disabled = uploadInProgress || count === 0 || !albumNameInput.value.trim();
+    uploadButton.textContent = uploadInProgress
+        ? "Uploading…"
+        : count > 0
+            ? `Upload ${count} photo${count === 1 ? "" : "s"}`
+            : "Upload photos";
+}
+
+function chooseFiles(files, updateInput = false) {
+    if (uploadInProgress) return;
+    if (updateInput) fileInput.files = files;
     selectedFiles = Array.from(files);
     queue.replaceChildren(
-        ...selectedFiles.map((file) => element("div", "queue-item", file.name)),
+        ...selectedFiles.map((file) => {
+            const size = file.size < 1024 * 1024
+                ? `${Math.max(1, Math.round(file.size / 1024))} KB`
+                : `${(file.size / (1024 * 1024)).toFixed(1)} MB`;
+            return element("div", "queue-item", `${file.name} · ${size}`);
+        }),
     );
-    uploadButton.disabled = selectedFiles.length === 0 || !albumNameInput.value.trim();
+    updateUploadButton();
+    if (selectedFiles.length > 0) {
+        showNotice(`${selectedFiles.length} selected. Tap “${uploadButton.textContent}” to publish.`);
+    }
+}
+
+function setUploading(uploading) {
+    uploadInProgress = uploading;
+    fileInput.disabled = uploading;
+    albumNameInput.readOnly = uploading;
+    dropzone.classList.toggle("uploading", uploading);
+    dropzone.setAttribute("aria-disabled", String(uploading));
+    if (uploading) {
+        uploadProgress.value = 0;
+        uploadProgressText.textContent = `Uploading ${selectedFiles.length} photo${selectedFiles.length === 1 ? "" : "s"}…`;
+    }
+    updateUploadButton();
+}
+
+function resetSelection() {
+    selectedFiles = [];
+    fileInput.value = "";
+    queue.replaceChildren();
+    updateUploadButton();
 }
 
 fileInput.addEventListener("change", () => chooseFiles(fileInput.files));
-albumNameInput.addEventListener("input", () => {
-    uploadButton.disabled = selectedFiles.length === 0 || !albumNameInput.value.trim();
-});
+albumNameInput.addEventListener("input", updateUploadButton);
 
-dropzone.addEventListener("click", () => fileInput.click());
+dropzone.addEventListener("click", (event) => {
+    if (event.target === fileInput || uploadInProgress) return;
+    fileInput.click();
+});
 dropzone.addEventListener("keydown", (event) => {
-    if (event.key !== "Enter" && event.key !== " ") return;
+    if ((event.key !== "Enter" && event.key !== " ") || uploadInProgress) return;
     event.preventDefault();
     fileInput.click();
 });
 dropzone.addEventListener("dragover", (event) => {
     event.preventDefault();
-    dropzone.classList.add("dragging");
+    if (!uploadInProgress) dropzone.classList.add("dragging");
 });
 dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragging"));
 dropzone.addEventListener("drop", (event) => {
     event.preventDefault();
     dropzone.classList.remove("dragging");
-    chooseFiles(event.dataTransfer.files);
+    if (!uploadInProgress) chooseFiles(event.dataTransfer.files, true);
 });
 
-uploadButton.addEventListener("click", async () => {
-    const album = albumNameInput.value.trim();
-    if (!album || selectedFiles.length === 0) return;
+uploadForm.addEventListener("submit", (event) => {
+    if (uploadInProgress) event.preventDefault();
+});
 
-    uploadButton.disabled = true;
-    try {
-        for (const [index, file] of selectedFiles.entries()) {
-            showNotice(`Uploading ${index + 1} of ${selectedFiles.length}: ${file.name}`);
-            const body = new FormData();
-            body.append("album", album);
-            body.append("file", file, file.name);
-            await request("/api/upload", { method: "POST", body });
-        }
-        showNotice(`Published ${selectedFiles.length} photos to ${album}`, "success");
-    } catch (error) {
-        showNotice(error.message, "error");
-    } finally {
-        selectedFiles = [];
-        fileInput.value = "";
-        queue.replaceChildren();
-        uploadButton.disabled = true;
-        await loadLibrary();
+uploadForm.addEventListener("htmx:beforeRequest", (event) => {
+    const album = albumNameInput.value.trim();
+    if (uploadInProgress || !album || selectedFiles.length === 0) {
+        event.preventDefault();
+        return;
     }
+    setUploading(true);
+    showNotice(`Uploading ${selectedFiles.length} photo${selectedFiles.length === 1 ? "" : "s"} to ${album}…`);
+});
+
+htmx.on("#uploadForm", "htmx:xhr:progress", (event) => {
+    const { loaded, total } = event.detail;
+    if (!total) return;
+    const percent = Math.min(100, Math.round((loaded / total) * 100));
+    uploadProgress.value = percent;
+    uploadProgressText.textContent = `${percent}% · uploading ${selectedFiles.length} photo${selectedFiles.length === 1 ? "" : "s"}`;
+});
+
+uploadForm.addEventListener("htmx:afterRequest", async (event) => {
+    const { successful, xhr } = event.detail;
+    setUploading(false);
+    if (successful) {
+        resetSelection();
+        return;
+    }
+
+    if (xhr.status === 0) {
+        showNotice("Network error. Your selection is still here; try again.", "error");
+    }
+    await loadLibrary().catch(() => {});
 });
 
 loadConfig().catch((error) => showNotice(error.message, "error"));

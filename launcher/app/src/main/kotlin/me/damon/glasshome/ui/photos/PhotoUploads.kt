@@ -15,19 +15,19 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.util.UUID
 
-/** One photo per request, streamed to the cache with a hard size ceiling. */
+/** Streams multipart photos through one temporary file at a time, with a hard per-photo ceiling. */
 class PhotoUploads(
     private val context: Context,
     private val service: B2PhotoService
 )
 {
-    suspend fun receive(call: ApplicationCall): JSONObject
+    suspend fun receive(call: ApplicationCall): UploadResult
     {
         val original = File(context.cacheDir, "b2-original/${UUID.randomUUID()}.upload")
         return try
         {
             val sent = readParts(call, original)
-            service.upload(sent.album, sent.label, original)
+            UploadResult(requireNotNull(sent.published), sent.album, sent.count)
         }
         finally
         {
@@ -42,7 +42,7 @@ class PhotoUploads(
             absorb(part, sent, original)
             part.dispose()
         }
-        if (!sent.saved) throw PhotoManagerError("Choose a photo first")
+        if (sent.count == 0) throw PhotoManagerError("Choose a photo first")
         return sent
     }
 
@@ -58,13 +58,14 @@ class PhotoUploads(
 
     private suspend fun save(part: PartData.FileItem, sent: Sent, original: File)
     {
-        if (sent.saved) throw PhotoManagerError(ONE_AT_A_TIME, HttpStatusCode.PayloadTooLarge.value)
-        sent.saved = true
-        sent.label = part.originalFileName ?: sent.label
+        val label = part.originalFileName ?: DEFAULT_LABEL
         original.parentFile?.mkdirs()
         part.provider().toInputStream().use { input ->
             original.outputStream().buffered().use { output -> copyLimited(input, output) }
         }
+        sent.published = service.upload(sent.album, label, original)
+        sent.count += 1
+        original.delete()
     }
 
     private fun copyLimited(input: InputStream, output: OutputStream)
@@ -81,18 +82,16 @@ class PhotoUploads(
         }
     }
 
-    /** What a request carried: the album name, the file's own name, and whether a file arrived. */
     private class Sent
     {
         var album = ""
-        var label = DEFAULT_LABEL
-        var saved = false
+        var count = 0
+        var published: JSONObject? = null
     }
 
     private companion object
     {
         private const val DEFAULT_LABEL = "photo.jpg"
-        private const val ONE_AT_A_TIME = "Upload one photo per request"
         private const val TOO_LARGE = "Photos are limited to 32 MB each"
         private const val MAX_UPLOAD_BYTES = 32L * 1024 * 1024
         private const val BUFFER_BYTES = 64 * 1024

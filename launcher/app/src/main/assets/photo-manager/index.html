@@ -23,7 +23,7 @@
     <details id="connectionPanel" class="panel" open>
         <summary>Backblaze B2 connection</summary>
         <form id="configForm" class="config-grid">
-            <label>S3 endpoint<input name="endpoint" type="url" required value="https://s3.us-west-001.backblazeb2.com"></label>
+            <label>S3 endpoint<input name="endpoint" type="url" required value="https://s3.us-east-005.backblazeb2.com"></label>
             <label>Bucket<input name="bucket" required placeholder="damon-glasshome"></label>
             <label>Folder prefix<input name="prefix" required value="glasshome"></label>
             <label>Read key ID<input name="readKeyId" autocomplete="off" required placeholder="read-only key"></label>
@@ -35,7 +35,7 @@
         </form>
     </details>
 
-    <section id="librarySection" class="library" hidden>
+    <section id="librarySection" class="library" hx-ext="response-targets" hidden>
         <div class="section-heading">
             <div>
                 <p class="eyebrow">PUBLISH</p>
@@ -44,17 +44,27 @@
             <span id="photoCount" class="muted"></span>
         </div>
 
-        <div class="panel upload-panel">
-            <label>Album name<input id="albumName" required placeholder="Landscapes"></label>
+        <form id="uploadForm" class="panel upload-panel" action="/api/upload" method="post"
+              enctype="multipart/form-data" hx-post="/api/upload" hx-encoding="multipart/form-data"
+              hx-target="#albums" hx-target-error="#notice"
+              hx-swap="innerHTML" hx-validate="true" hx-indicator="#uploadProgressGroup"
+              hx-disabled-elt="#uploadButton">
+            <label>Album name<input id="albumName" name="album" required placeholder="Landscapes"></label>
             <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Choose photos">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L7 9m5-5 5 5M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg>
-                <strong>Drop photos here</strong>
-                <span>or choose JPEG, PNG, or WebP files · 32 MB each</span>
-                <input id="fileInput" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
+                <strong>Choose photos</strong>
+                <span>JPEG, PNG, or WebP · several at once · 32 MB each</span>
+                <input id="fileInput" name="file" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
             </div>
-            <div id="queue" class="queue"></div>
-            <button id="uploadButton" class="primary" type="button" disabled>Upload photos</button>
-        </div>
+            <div id="queue" class="queue" aria-live="polite"></div>
+            <div class="upload-actions">
+                <button id="uploadButton" class="primary" type="submit" disabled>Upload photos</button>
+                <div id="uploadProgressGroup" class="upload-progress htmx-indicator">
+                    <progress id="uploadProgress" max="100" value="0" aria-label="Upload progress"></progress>
+                    <span id="uploadProgressText" class="muted">Starting upload…</span>
+                </div>
+            </div>
+        </form>
 
         <div class="section-heading albums-heading">
             <h2>Albums</h2>
@@ -64,6 +74,8 @@
         <div id="emptyLibrary" class="empty" hidden>No published photos yet. Choose an album name above and add your first photo.</div>
     </section>
 </main>
+<script src="/htmx.min.js"></script>
+<script src="/response-targets.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>
